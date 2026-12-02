@@ -50,6 +50,16 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   variants) with `se_get_product_price_tag()`, like search and wishlist.
   The function now also returns `price_tag_net`, `price_tag_gross` and
   `price_tag_tax`
+- Shop: the "from" price follows one rule everywhere. It is shown whenever a
+  product and its variants have more than one price (variant prices or volume
+  discounts), and only then. Before, the list skipped it when the main product
+  was the cheapest, and the variants box on the product page showed it even
+  when all variants cost the same and left it out on variant pages. The amount
+  and unit next to a "from" price are those of the product that has the
+  lowest price, so the base price matches. A product with a price group no
+  longer counts its own price fields towards the lowest price. New function
+  `se_get_product_price_range()`, `se_get_product_price_tag()` also returns
+  `product_amount` and `product_unit`
 - Search: the arrow keys move between the search field and the results,
   Escape goes back to the field. The dropdown on the search page closes on a
   click outside of it. A query that is too short shows a message on the

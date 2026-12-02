@@ -1027,13 +1027,22 @@ function se_get_product_variants($id) {
 }
 
 /**
- * get the lowest price for a product
- * check variants, volume discounts, and price groups
+ * get the price range of a product family: the main product and all its
+ * visible variants, each with its base price and its volume discounts.
+ * A product with a price group takes base price and volume discounts from
+ * the group only (its own price fields are ignored then, they may be stale).
  *
- * @param integer $id
- * @return string|null lowest net price with decimal comma, null without prices
+ * The range is the single source for the "from" label: whenever min is
+ * lower than max, the customer can end up paying different prices, so the
+ * shop shows "from <min>".
+ *
+ * amount/unit belong to the product (variant) that holds the lowest price,
+ * so the theme can show a matching base price ("from 5,00 € / 250 g").
+ *
+ * @param int $id id of the main product (a variant id only covers that variant)
+ * @return array{min: float, max: float, amount: string, unit: string}|null net prices, null without prices
  */
-function se_get_product_lowest_price(int $id) {
+function se_get_product_price_range(int $id): ?array {
     global $db_posts;
 
     $variants = se_get_product_variants($id);
@@ -1041,10 +1050,10 @@ function se_get_product_lowest_price(int $id) {
         return null; // no product found
     }
 
-    $allPrices = [];
+    $range = null;
 
     foreach ($variants as $variant) {
-        $product = $db_posts->get("se_products", ["product_price_net", "product_price_volume_discount","product_price_group"], [
+        $product = $db_posts->get("se_products", ["product_price_net", "product_price_volume_discount", "product_price_group", "product_amount", "product_unit"], [
             "AND" => [
                 "id" => $variant['id'],
                 "status" => 1
@@ -1055,65 +1064,83 @@ function se_get_product_lowest_price(int $id) {
             continue; // Product data invalid, skip to next
         }
 
-        if (empty($product['product_price_net']) && empty($product['product_price_group'])) {
-            continue; // Nothing to price, skip to next
-        }
-
-        if(!empty($product['product_price_group'])) {
-            // get prices from a group
+        if (!empty($product['product_price_group']) && $product['product_price_group'] !== 'null') {
+            // prices come from the price group only
             $price_group_data = se_get_price_group_data($product['product_price_group']);
-
-            if (is_array($price_group_data) && isset($price_group_data['price_net']) && $price_group_data['price_net'] > 0) {
-                $allPrices[] = floatval(str_replace(',', '.', $price_group_data['price_net']));
+            if (!is_array($price_group_data)) {
+                continue;
             }
-
-            if (!empty($price_group_data['price_volume_discount'])) {
-                $discounts = json_decode($price_group_data['price_volume_discount'], true);
-                if (json_last_error() === JSON_ERROR_NONE && is_array($discounts)) {
-                    foreach ($discounts as $discount) {
-                        if (is_array($discount) && isset($discount['price']) && $discount['price'] > 0) {
-                            $allPrices[] = floatval(str_replace(',', '.', $discount['price']));
-                        }
-                    }
-                }
-            }
+            $base_price = $price_group_data['price_net'] ?? '';
+            $discounts_json = $price_group_data['price_volume_discount'] ?? '';
+        } else {
+            $base_price = $product['product_price_net'] ?? '';
+            $discounts_json = $product['product_price_volume_discount'] ?? '';
         }
 
-        // Add base price
-        $basePrice = floatval(str_replace(',', '.', $product['product_price_net']));
-        if ($basePrice > 0) {
-            $allPrices[] = $basePrice;
-        }
+        $prices = [];
+        $prices[] = floatval(str_replace(',', '.', (string) $base_price));
 
-        // Add volume discounts
-        if (!empty($product['product_price_volume_discount'])) {
-            $discounts = json_decode($product['product_price_volume_discount'], true);
-            if (json_last_error() === JSON_ERROR_NONE && is_array($discounts)) {
+        if (!empty($discounts_json)) {
+            $discounts = json_decode((string) $discounts_json, true);
+            if (is_array($discounts)) {
                 foreach ($discounts as $entry) {
-                    if (is_array($entry) && isset($entry['price']) && $entry['price'] > 0) {
-                        $allPrices[] = floatval(str_replace(',', '.', $entry['price']));
+                    if (is_array($entry) && isset($entry['price'])) {
+                        $prices[] = floatval(str_replace(',', '.', (string) $entry['price']));
                     }
                 }
+            }
+        }
+
+        foreach ($prices as $price) {
+            if ($price <= 0) {
+                continue;
+            }
+            if ($range === null) {
+                $range = ['min' => $price, 'max' => $price, 'amount' => (string) $product['product_amount'], 'unit' => (string) $product['product_unit']];
+                continue;
+            }
+            if ($price < $range['min']) {
+                $range['min'] = $price;
+                $range['amount'] = (string) $product['product_amount'];
+                $range['unit'] = (string) $product['product_unit'];
+            }
+            if ($price > $range['max']) {
+                $range['max'] = $price;
             }
         }
     }
 
-    if (empty($allPrices)) {
+    return $range;
+}
+
+/**
+ * get the lowest price for a product
+ * check variants, volume discounts, and price groups
+ *
+ * @param integer $id
+ * @return string|null lowest net price with decimal comma, null without prices
+ */
+function se_get_product_lowest_price(int $id) {
+    $range = se_get_product_price_range($id);
+    if ($range === null) {
         return null; // No prices found
     }
-
-    $lowestPrice = min($allPrices);
-    return str_replace('.', ',', (string) $lowestPrice);
+    return str_replace('.', ',', (string) $range['min']);
 }
 
 /**
  * compute the display price tag for a product row - the "cheapest price
  * wins" logic used by the shop listing (app/handlers/products-list.php),
  * the search and the wishlist: resolve tax/net price from a price group if the product
- * has one, then check for a lower variant/volume-discount price via
- * se_get_product_lowest_price() and show it with a "from" label if it
- * undercuts the base price. Formats gross/net/both per posts_price_mode,
- * same as the shop listing.
+ * has one, then take the lowest price of the product family (variants and
+ * volume discounts) via se_get_product_price_range() and add a "from" label
+ * whenever the family has more than one price. Formats gross/net/both per
+ * posts_price_mode, same as the shop listing.
+ *
+ * product_amount/product_unit are those of the product that holds the
+ * lowest price, so the base price shown next to the tag matches it. Callers
+ * that array_merge() the result into a product row overwrite the row's own
+ * amount/unit on purpose.
  *
  * Not for the product detail page's quantity-based recalculation (see
  * app/xhr/products.php calc=price) - that already has one specific
@@ -1124,7 +1151,7 @@ function se_get_product_lowest_price(int $id) {
  *                        se_get_product_data(), or similar - needs at least
  *                        id, product_tax, product_price_net,
  *                        product_price_group)
- * @return array{price_tag: string, price_tag_label_from: string, price_tag_net: string, price_tag_gross: string, price_tag_tax: mixed}
+ * @return array{price_tag: string, price_tag_label_from: string, price_tag_net: string, price_tag_gross: string, price_tag_tax: mixed, product_amount: string, product_unit: string}
  *         price_tag_net/_gross/_tax are the formatted prices and the tax rate
  *         behind price_tag (the shop listing passes them on to the theme)
  */
@@ -1150,13 +1177,19 @@ function se_get_product_price_tag(array $product): array {
     }
 
     $price_tag_label_from = '';
+    $product_amount = (string) ($product['product_amount'] ?? '');
+    $product_unit = (string) ($product['product_unit'] ?? '');
 
-    $lowest_price = se_get_product_lowest_price((int) ($product['id'] ?? 0));
-    if ($lowest_price !== null) {
-        if (se_commaToFloat($lowest_price) < se_commaToFloat($product_price_net)) {
+    // show the lowest price of the family; "from" as soon as prices differ
+    // (variants or volume discounts) - see se_get_product_price_range()
+    $range = se_get_product_price_range((int) ($product['id'] ?? 0));
+    if ($range !== null) {
+        if ($range['min'] < $range['max']) {
             $price_tag_label_from = $lang['price_tag_label_from'];
         }
-        $product_price_net = $lowest_price;
+        $product_price_net = str_replace('.', ',', (string) $range['min']);
+        $product_amount = $range['amount'];
+        $product_unit = $range['unit'];
     }
 
     $post_prices = se_posts_calc_price($product_price_net, $tax);
@@ -1174,7 +1207,9 @@ function se_get_product_price_tag(array $product): array {
         'price_tag_label_from' => $price_tag_label_from,
         'price_tag_net' => $post_prices['net'],
         'price_tag_gross' => $post_prices['gross'],
-        'price_tag_tax' => $tax
+        'price_tag_tax' => $tax,
+        'product_amount' => $product_amount,
+        'product_unit' => $product_unit
     ];
 }
 
@@ -1335,8 +1370,8 @@ function se_get_product_requirements(array $product, array $skip_families = []):
             'product_href' => $href,
             'product_number' => (string) $required['product_number'],
             'product_currency' => (string) $required['product_currency'],
-            'product_unit' => (string) $required['product_unit'],
-            'product_amount' => (string) $required['product_amount'],
+            'product_unit' => $price['product_unit'],
+            'product_amount' => $price['product_amount'],
             'price_tag' => $price['price_tag'],
             'price_tag_label_from' => $price['price_tag_label_from'],
             'can_add' => $can_add,

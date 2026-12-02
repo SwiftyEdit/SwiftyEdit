@@ -500,6 +500,17 @@ if(is_array($product_features)) {
 $variants = array();
 $parent_product = array();
 $product_lowest_price_gross = '';
+$product_family_id = ($product_data['type'] == 'v') ? (int) $product_data['parent_id'] : (int) $product_data['id'];
+
+// "from <lowest>" in the variants box only if the family has more than one
+// price (variants or volume discounts) - same rule as the shop listing
+$product_price_range = se_get_product_price_range($product_family_id);
+if($product_price_range !== null && $product_price_range['min'] < $product_price_range['max']) {
+    $lowest_post_prices = se_posts_calc_price(str_replace('.', ',', (string) $product_price_range['min']), $tax);
+    $smarty->assign('product_lowest_price_net', strip_tags($lowest_post_prices['net']));
+    $smarty->assign('product_lowest_price_gross', strip_tags($lowest_post_prices['gross']));
+}
+
 if($product_data['type'] == 'v') {
     // this product is a variant of 'parent_id'
     $variants = se_get_product_variants($product_data['parent_id']);
@@ -514,13 +525,10 @@ if($product_data['type'] == 'v') {
 
 } else {
     $variants = se_get_product_variants($product_data['id']);
-    $get_lowest_price_net = se_get_product_lowest_price($product_data['id']);
-    if($get_lowest_price_net != '') {
-        $lowest_post_prices = se_posts_calc_price($get_lowest_price_net,$tax);
-        $product_lowest_price_net = strip_tags($lowest_post_prices['net']);
+    // structured data of a main product carries the lowest family price
+    if($product_price_range !== null) {
+        $lowest_post_prices = se_posts_calc_price(str_replace('.', ',', (string) $product_price_range['min']), $tax);
         $product_lowest_price_gross = strip_tags($lowest_post_prices['gross']);
-        $smarty->assign('product_lowest_price_net', $product_lowest_price_net);
-        $smarty->assign('product_lowest_price_gross', $product_lowest_price_gross);
     }
     $smarty->assign('product_type', "p");
 }

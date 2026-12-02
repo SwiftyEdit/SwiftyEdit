@@ -619,6 +619,9 @@ foreach ($get_products as $k => $post) {
     $get_products[$k]['product_price_gross'] = $price['price_tag_gross'];
     $get_products[$k]['product_price_net'] = $price['price_tag_net'];
     $get_products[$k]['product_price_tax'] = $price['price_tag_tax'];
+    // amount/unit of the product holding the lowest price (base price must match)
+    $get_products[$k]['product_amount'] = $price['product_amount'];
+    $get_products[$k]['product_unit'] = $price['product_unit'];
     $get_products[$k]['product_id'] = $get_products[$k]['id'];
 
 
