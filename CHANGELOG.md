@@ -125,6 +125,12 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   ends on the bare status box
 - Docs: registration rules (users) and the rules for SQLite fallback
   migrations
+- Update `twig/twig` to 3.31.1 (minimum version raised). It fixes several
+  vulnerabilities in the Twig sandbox; SwiftyEdit does not use the sandbox,
+  but `composer audit` no longer reports them
+- Update `smarty/smarty` to 5.9.1 (minimum version raised)
+- Update `symfony/yaml` to 7.4.25
+- Update `phpstan/phpstan` to 2.3.7 (development only)
 
 ## 2.3.0 - 2026-11-14 (Build 26-0237)
 
