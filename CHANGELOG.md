@@ -8,7 +8,7 @@ Versions are identified by version number and build (see `version.json`).
 Security fixes are listed in the release they ship with, not in advance.
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
-## 2.4.0 - 2026-11-21 (Build 26-0238)
+## 2.4.0 - 2026-12-02 (Build 26-0239)
 
 - SQLite: the three database files (`content.sqlite3`, `user.sqlite3`,
   `posts.sqlite3`) are merged into one file, `data/database/swiftyedit.sqlite3`.
@@ -100,8 +100,12 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 - Product editor, Filter tab: a category select replaces the toggle buttons,
   which got out of sync for groups in several categories. By default it shows
   the groups of the categories ticked in the sidebar and follows changes
-  there, groups without a category are always shown. Filter values are
-  selectable chips
+  there, groups set to "all" are always shown. Groups without a category are
+  only listed under "All categories", with a hint that the shop doesn't show
+  them. Each group shows its categories or "All categories". Filter values
+  are selectable chips
+- Shop: on product pages set to all categories, the filter groups of single
+  categories are shown again. Before, only groups set to "all" appeared
 - Products, blog posts and events: in the category list the whole row is the
   toggle, the checkbox is hidden
 - Product list: the variants button no longer overlaps the categories

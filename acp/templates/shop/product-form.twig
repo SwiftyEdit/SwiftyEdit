@@ -613,7 +613,7 @@
                                     <div class="card-header py-1">
                                         <img src="{{ group.flag }}" width="15"> {{ group.title }}
                                         {% if group.nbr_checked > 0 %}<span class="badge text-bg-primary ms-1">{{ group.nbr_checked }}</span>{% endif %}
-                                        <div class="float-end">{% for category in group.categories %}<span class="badge badge-se text-opacity-50">{{ category.name }}</span>{% endfor %}</div>
+                                        <div class="float-end">{% if group.category_hashes == 'all' %}<span class="badge badge-se text-opacity-50">{{ lang.label_all_categories }}</span>{% elseif group.category_hashes == '' %}<span class="badge text-bg-warning">{{ lang.label_filter_no_category }}</span>{% else %}{% for category in group.categories %}<span class="badge badge-se text-opacity-50">{{ category.name }}</span>{% endfor %}{% endif %}</div>
                                     </div>
                                     <div class="card-body py-2">
                                         <div class="label-chips">
@@ -628,7 +628,8 @@
                             <script>
                                 (function () {
                                     // show the filter groups of the chosen category; "product" = the categories
-                                    // ticked in the sidebar. Groups without a category are always shown.
+                                    // ticked in the sidebar. Groups set to "all" are always shown, groups without
+                                    // a category only with "all categories" (the frontend never shows them).
                                     const select = document.getElementById('filterCategorySelect');
                                     const groups = document.querySelectorAll('#filter .filter-group');
                                     const noGroups = document.getElementById('filterNoGroups');

@@ -60,7 +60,7 @@ $this_page_categories = explode(',', $page_contents['page_posts_categories']);
 if($this_page_categories[0] == 'all') {
     $all_categories = se_get_categories();
     foreach($all_categories as $cat) {
-        $this_page_categories[] = $cat['cat_id'];
+        $this_page_categories[] = $cat['cat_hash'];
     }
 }
 
@@ -233,7 +233,7 @@ $array_mod_slug[2] = $array_mod_slug[2] ?? '';
 $this_page_categories = explode(',',$page_contents['page_posts_categories']);
 if($this_page_categories[0] == 'all') {
     foreach($all_categories as $cat) {
-        $this_page_categories[] = $cat['cat_id'];
+        $this_page_categories[] = $cat['cat_hash'];
     }
 }
 

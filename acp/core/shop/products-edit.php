@@ -288,8 +288,9 @@ foreach(se_get_product_filter_groups('all') as $group) {
         'title' => $decode($group['filter_title']),
         'flag' => return_language_flag_src($group['filter_lang']),
         'categories' => $filter_cats,
-        // groups without a category (or with "all") belong to every category
-        'category_hashes' => (empty($filter_cats) || in_array('all', $group_categories)) ? 'all' : implode(' ', array_column($filter_cats, 'hash')),
+        // "all" belongs to every category; a group without any category is not shown
+        // in the frontend (app/handlers/products-list.php), so it gets no hashes here
+        'category_hashes' => in_array('all', $group_categories) ? 'all' : implode(' ', array_column($filter_cats, 'hash')),
         'nbr_checked' => $nbr_checked,
         'items' => $items
     ];
