@@ -8,7 +8,7 @@ Versions are identified by version number and build (see `version.json`).
 Security fixes are listed in the release they ship with, not in advance.
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
-## Unreleased
+## 2.4.0 - 2026-12-03 (Build 26-0241)
 
 - SQLite: the three database files (`content.sqlite3`, `user.sqlite3`,
   `posts.sqlite3`) are merged into one file, `data/database/swiftyedit.sqlite3`.
@@ -27,6 +27,9 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 - New global filter hook `mail.send`: plugins can change every mail sent via
   `se_send_mail()` (recipient, subject, message, admin copy) or stop it by
   returning `false`
+- New backend hooks `page.deleted`, `post.updated` and `post.deleted`. They
+  fire on every save or delete (no checkbox in the editor), the deleted hooks
+  pass the row from before the deletion so plugins can still get its URL
 - New option `$se_protected_accounts` (in `data/config.php`), e.g.
   `['demo']` for a login shared on a demo installation: the password, e-mail
   address, username and two-factor authentication of these accounts can't be
@@ -43,6 +46,70 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   cart and checkout show the same amounts. New functions
   `se_get_cart_item_price()` and `se_calc_cart_line_price()`. The product list
   shows the right net/gross label again
+- The product list calculates its prices (including the "from" price of
+  variants) with `se_get_product_price_tag()`, like search and wishlist.
+  The function now also returns `price_tag_net`, `price_tag_gross` and
+  `price_tag_tax`
+- Shop: the "from" price follows one rule everywhere. It is shown whenever a
+  product and its variants have more than one price (variant prices or volume
+  discounts), and only then. Before, the list skipped it when the main product
+  was the cheapest, and the variants box on the product page showed it even
+  when all variants cost the same. The page of a variant shows only the price
+  of that variant, without a "from" price for the whole product. The amount
+  and unit next to a "from" price are those of the product that has the
+  lowest price, so the base price matches. A product with a price group no
+  longer counts its own price fields towards the lowest price. New function
+  `se_get_product_price_range()`, `se_get_product_price_tag()` also returns
+  `product_amount` and `product_unit`
+- Search: the arrow keys move between the search field and the results,
+  Escape goes back to the field. The dropdown on the search page closes on a
+  click outside of it. A query that is too short shows a message on the
+  search page (`$search_msg`, custom themes can print it in
+  `searchresults.tpl`)
+- Shop: new field "Required products" (tab Cross-selling) for products that
+  are needed to operate or use a product, e.g. a charger or a battery. They
+  are shown on the product page (optional custom heading) and as a hint in
+  the cart while they are missing, with a button to add them. The hint never
+  blocks the order. Any variant of a required product counts. Add-on-only
+  products can be required too: they appear in the add-on list on the
+  product page (marked, not pre-selected) and are attached as an add-on of
+  the item in the cart. New columns `product_requires` and
+  `product_requires_label`, new functions `se_get_product_requirements()`,
+  `se_get_required_addon_ids()` and `se_add_required_addon_to_cart()`.
+  Custom themes can show the hint via `$show_requires` (product page) and
+  `$item.requires_missing` (`shopping_cart_table.tpl`)
+- Shop: EU guarantee labels (Regulation (EU) 2025/1960, applies since
+  2026-09-27 to sales to consumers). The notice on the legal guarantee is
+  picked from the media library in the shop settings, shown in full in the
+  cart above the order button and attached to the order confirmation. A
+  manufacturer's durability guarantee label can be picked per product (new
+  column `product_guarantee_label`) and is shown as a thumbnail on the product
+  page and in the cart. The core ships no label graphics, shop owners upload
+  the official files themselves; without a selection nothing is shown, so
+  B2B-only shops are not affected. `se_send_mail()` takes file attachments as
+  a new optional parameter, new functions `se_shop_label_image()` and
+  `se_media_image_paths()`. Custom themes can show the labels via
+  `$warranty_notice`, `$item.guarantee_label` and `$product_guarantee_label`
+  (partials `shopping_cart_warranty_notice.tpl` and
+  `product_guarantee_label.tpl`)
+- Product editor: the help for the Variants and Cross-selling tabs sits in the
+  tab bar and opens the matching docs section, the docs list all four
+  cross-selling columns. The product picker in the Cross-selling tab stays in
+  view while scrolling. Volume discounts and translation URLs are accordions
+  like in the other edit forms and open when values are set. The
+  manufacturer price gets a gross field and converts like the other prices
+- Product editor, Filter tab: a category select replaces the toggle buttons,
+  which got out of sync for groups in several categories. By default it shows
+  the groups of the categories ticked in the sidebar and follows changes
+  there, groups set to "all" are always shown. Groups without a category are
+  only listed under "All categories", with a hint that the shop doesn't show
+  them. Each group shows its categories or "All categories". Filter values
+  are selectable chips
+- Shop: on product pages set to all categories, the filter groups of single
+  categories are shown again. Before, only groups set to "all" appeared
+- Products, blog posts and events: in the category list the whole row is the
+  toggle, the checkbox is hidden
+- Product list: the variants button no longer overlaps the categories
 - Page editor: tabs reordered and renamed (Content, Navigation, URL, SEO,
   Plugins, Theme, Modules), the Info tab is gone. The Navigation tab shows the
   page role as cards and the parent page next to the "insert after" list, the
@@ -56,14 +123,33 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   options and filters. The price group form gets a heading and a close button.
   The language select looks the same in all edit forms
 - Labels in the edit forms are selectable chips with a color dot
+- Edit form sidebars (pages, blog posts, events, products, categories,
+  snippets) are more compact: status, comments, votings, priority, template,
+  type of use and page password show an icon instead of a visible label (the
+  label stays for screen readers and as tooltip). "Fixed on top" is a star
+  toggle next to the priority field instead of a checkbox
 - Image picker: thumbnails with search, sorting and an upload button. A click
   (or Enter/Space) adds an image to the drop zone, next to drag and drop.
   Newest images are listed first
 - Accordions in the backend use the card background, so form fields inside
   them stay visible in dark mode
 - The empty TinyMCE promotion container is hidden in the backend
-- Docs: registration rules (users) and the rules for SQLite fallback
-  migrations
+- Frontend login: after a failed attempt the login form gets a valid CSRF
+  token right away, so the next attempt no longer fails with a token error.
+  The error is shown in the login box itself, reloading the page no longer
+  ends on the bare status box
+- Personal settings (user menu > Settings): the presets for new products
+  offer the status "Invisible" as well. The page is built like the settings
+  pages, with a help text from the docs next to each section (presets and
+  two-factor authentication)
+- Docs: registration rules (users), personal settings with the presets for
+  new products, and the rules for SQLite fallback migrations
+- Update `twig/twig` to 3.31.1 (minimum version raised). It fixes several
+  vulnerabilities in the Twig sandbox; SwiftyEdit does not use the sandbox,
+  but `composer audit` no longer reports them
+- Update `smarty/smarty` to 5.9.1 (minimum version raised)
+- Update `symfony/yaml` to 7.4.25
+- Update `phpstan/phpstan` to 2.3.7 (development only)
 
 ## 2.3.0 - 2026-11-14 (Build 26-0237)
 

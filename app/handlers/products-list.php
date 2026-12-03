@@ -60,7 +60,7 @@ $this_page_categories = explode(',', $page_contents['page_posts_categories']);
 if($this_page_categories[0] == 'all') {
     $all_categories = se_get_categories();
     foreach($all_categories as $cat) {
-        $this_page_categories[] = $cat['cat_id'];
+        $this_page_categories[] = $cat['cat_hash'];
     }
 }
 
@@ -233,7 +233,7 @@ $array_mod_slug[2] = $array_mod_slug[2] ?? '';
 $this_page_categories = explode(',',$page_contents['page_posts_categories']);
 if($this_page_categories[0] == 'all') {
     foreach($all_categories as $cat) {
-        $this_page_categories[] = $cat['cat_id'];
+        $this_page_categories[] = $cat['cat_hash'];
     }
 }
 
@@ -610,61 +610,19 @@ foreach ($get_products as $k => $post) {
     }
 
 
-    // price
-    if($get_products[$k]['product_price_group'] != '' AND $get_products[$k]['product_price_group'] != 'null') {
+    // price - price group, tax class and the lowest variant price ("from"),
+    // same calculation as search and wishlist (se_get_product_price_tag())
+    $price = se_get_product_price_tag($get_products[$k]);
 
-        $price_data = se_get_price_group_data($get_products[$k]['product_price_group']);
-
-        $product_tax = $price_data['tax'];
-        $product_price_net = $price_data['price_net'];
-        $product_volume_discounts = $price_data['price_volume_discount'];
-    } else {
-        $product_tax = $get_products[$k]['product_tax'];
-        $product_price_net = $get_products[$k]['product_price_net'];
-        $product_volume_discounts = $get_products[$k]['product_price_volume_discount'];
-    }
-
-    // tax
-    if ($product_tax == '1') {
-        $tax = $se_settings['posts_products_default_tax'];
-    } else if ($product_tax == '2') {
-        $tax = $se_settings['posts_products_tax_alt1'];
-    } else {
-        $tax = $se_settings['posts_products_tax_alt2'];
-    }
-
-    $get_products[$k]['price_tag_label_from'] = '';
-
-    // check if we have lower price from variants
-    $product_get_lowest_price = se_get_product_lowest_price($get_products[$k]['id']);
-    if($product_get_lowest_price !== null) {
-        if(se_commaToFloat($product_get_lowest_price) < se_commaToFloat($product_price_net)) {
-            $get_products[$k]['price_tag_label_from'] = $lang['price_tag_label_from'];
-        }
-        $product_price_net = $product_get_lowest_price;
-    }
-
-    $post_prices = se_posts_calc_price($product_price_net, $tax);
-    $post_price_net = $post_prices['net'];
-    $post_price_gross = $post_prices['gross'];
-
-
-    $get_products[$k]['product_price_gross'] = $post_price_gross;
-    $get_products[$k]['product_price_net'] = $post_price_net;
-    $get_products[$k]['product_price_tax'] = $tax;
+    $get_products[$k]['price_tag'] = $price['price_tag'];
+    $get_products[$k]['price_tag_label_from'] = $price['price_tag_label_from'];
+    $get_products[$k]['product_price_gross'] = $price['price_tag_gross'];
+    $get_products[$k]['product_price_net'] = $price['price_tag_net'];
+    $get_products[$k]['product_price_tax'] = $price['price_tag_tax'];
+    // amount/unit of the product holding the lowest price (base price must match)
+    $get_products[$k]['product_amount'] = $price['product_amount'];
+    $get_products[$k]['product_unit'] = $price['product_unit'];
     $get_products[$k]['product_id'] = $get_products[$k]['id'];
-
-    if ($se_settings['posts_price_mode'] == 1) {
-        // gross prices
-        $get_products[$k]['price_tag'] = $get_products[$k]['product_price_gross'];
-    } else if($se_settings['posts_price_mode'] == 2) {
-        // gross and net prices
-        $get_products[$k]['price_tag'] = $get_products[$k]['product_price_net']. '/'. $get_products[$k]['product_price_gross'];
-    } else {
-        // net only (b2b mode)
-        $get_products[$k]['price_tag'] = $get_products[$k]['product_price_net'];
-    }
-
 
 
     $get_products[$k]['product_author'] = $get_products[$k]['author'];

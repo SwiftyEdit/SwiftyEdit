@@ -343,7 +343,18 @@ if(is_array($product_options)) {
 
 /* product addons (bookable options with their own price) */
 $product_addons = json_decode($product_data['product_addons'] ?? '',true);
-if(is_array($product_addons)) {
+$product_addons = is_array($product_addons) ? array_map('intval', array_values($product_addons)) : [];
+
+// required products that are booked as an add-on (see se_get_required_addon_ids())
+// are listed here as well - marked as required, never pre-checked
+$required_addon_ids = se_get_required_addon_ids($product_data);
+foreach($required_addon_ids as $required_addon_id) {
+    if(!in_array($required_addon_id, $product_addons, true)) {
+        $product_addons[] = $required_addon_id;
+    }
+}
+
+if(!empty($product_addons)) {
     $select_addons = array();
     foreach($product_addons as $addon_id) {
 
@@ -424,7 +435,8 @@ if(is_array($product_addons)) {
             "unit" => $addon_unit,
             "amount" => $addon_amount,
             "options" => $addon_select_options,
-            "options_comment_label" => $addon_data['product_options_comment_label']
+            "options_comment_label" => $addon_data['product_options_comment_label'],
+            "required" => in_array((int) $addon_id, $required_addon_ids, true)
         ];
     }
     if(!empty($select_addons)) {
@@ -488,6 +500,7 @@ if(is_array($product_features)) {
 $variants = array();
 $parent_product = array();
 $product_lowest_price_gross = '';
+
 if($product_data['type'] == 'v') {
     // this product is a variant of 'parent_id'
     $variants = se_get_product_variants($product_data['parent_id']);
@@ -502,13 +515,18 @@ if($product_data['type'] == 'v') {
 
 } else {
     $variants = se_get_product_variants($product_data['id']);
-    $get_lowest_price_net = se_get_product_lowest_price($product_data['id']);
-    if($get_lowest_price_net != '') {
-        $lowest_post_prices = se_posts_calc_price($get_lowest_price_net,$tax);
-        $product_lowest_price_net = strip_tags($lowest_post_prices['net']);
+    $product_price_range = se_get_product_price_range((int) $product_data['id']);
+    if($product_price_range !== null) {
+        $lowest_post_prices = se_posts_calc_price(str_replace('.', ',', (string) $product_price_range['min']), $tax);
+        // structured data of a main product carries the lowest family price
         $product_lowest_price_gross = strip_tags($lowest_post_prices['gross']);
-        $smarty->assign('product_lowest_price_net', $product_lowest_price_net);
-        $smarty->assign('product_lowest_price_gross', $product_lowest_price_gross);
+        // "from <lowest>" in the variants box only if the family has more
+        // than one price (variants or volume discounts). Variant pages show
+        // the price of the opened variant only, without a family "from".
+        if($product_price_range['min'] < $product_price_range['max']) {
+            $smarty->assign('product_lowest_price_net', strip_tags($lowest_post_prices['net']));
+            $smarty->assign('product_lowest_price_gross', $product_lowest_price_gross);
+        }
     }
     $smarty->assign('product_type', "p");
 }
@@ -638,6 +656,22 @@ if($product_data['product_accessories'] != '') {
     $smarty->assign('show_accessories', $ap);
 }
 
+/* products needed to operate/use this product (also checked in the cart, see checkout.php) */
+// required add-ons are already part of the add-on list above
+$show_requires = array_values(array_filter(
+    se_get_product_requirements($product_data),
+    static fn($req) => !$req['as_addon']
+));
+if (!empty($show_requires)) {
+    $smarty->assign('show_requires', $show_requires);
+    $smarty->assign(
+        'label_products_requires',
+        !empty($product_data['product_requires_label'])
+            ? $product_data['product_requires_label']
+            : $lang['label_products_requires']
+    );
+}
+
 
 
 if($product_data['meta_title'] == '') {
@@ -738,6 +772,14 @@ $smarty->assign('product_img_caption', $first_product_img_caption);
 
 /* all images (array) */
 $smarty->assign('product_show_images', $show_images);
+
+/* EU label of a commercial durability guarantee (Regulation (EU) 2025/1960),
+   shown as a thumbnail that opens the full label */
+$guarantee_label = se_shop_label_image($product_data['product_guarantee_label'] ?? '');
+if ($guarantee_label !== null && $guarantee_label['alt'] === '') {
+    $guarantee_label['alt'] = $lang['label_guarantee_label'];
+}
+$smarty->assign('product_guarantee_label', $guarantee_label);
 
 
 $smarty->assign('product_id', $product_data['id']);

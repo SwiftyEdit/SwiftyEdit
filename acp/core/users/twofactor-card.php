@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Two-factor authentication card in the personal settings (/admin/users/settings/).
+ * Two-factor authentication block in the personal settings (/admin/users/settings/).
  * Rendered as a whole and replaced after every action (see settings-writer.php).
  * A setup in progress is kept in $_SESSION['2fa_setup'] (method, app key) -
  * nothing is stored in the database before the first code matches.
@@ -15,7 +15,7 @@
  */
 function se_acp_twofa_card(array $user, array $alerts = [], array $recovery_codes = []): string {
 
-    global $lang, $icon, $se_2fa_required;
+    global $lang, $se_2fa_required;
 
     $writer = '/admin-xhr/users/settings/write/';
     $hx = 'hx-post="'.$writer.'" hx-target="#twofaCard" hx-swap="outerHTML"';
@@ -27,10 +27,9 @@ function se_acp_twofa_card(array $user, array $alerts = [], array $recovery_code
     $btn_back = se_2fa_app_available() ? '<button class="btn btn-default" name="twofa_back" value="1" '.$hx.'>'.$lang['login_2fa_btn_back'].'</button>' : '';
 
     // a form, so HTMX sends its fields and the clicked button; Enter must not submit it natively
-    $html = '<form class="card mt-3" id="twofaCard" onsubmit="return false;">';
-    $html .= '<div class="card-header d-flex align-items-center">'.$icon['shield_lock'].'&nbsp;'.$lang['account_2fa_title'];
-    $html .= '<span class="ms-auto">'.se_print_docs_link('07-00-user.md', null, 'two-factor-authentication').'</span></div>';
-    $html .= '<div class="card-body">';
+    // title and help text come from the section around it (acp/templates/users/settings.twig)
+    $html = '<form id="twofaCard" onsubmit="return false;">';
+    $html .= '<div>';
 
     foreach ($alerts as [$type, $text]) {
         $html .= '<div class="alert alert-'.$type.'">'.htmlspecialchars($text, ENT_QUOTES).'</div>';
