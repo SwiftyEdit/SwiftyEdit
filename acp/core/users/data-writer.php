@@ -296,4 +296,4 @@ if(isset($_POST['delete_user']) && is_numeric($_POST['delete_user'])) {
     }
 }
 
-// save_my_settings moved to settings-writer.php (personal settings, open to every backend user)
+// the personal presets are saved by settings-writer.php (personal settings, open to every backend user)

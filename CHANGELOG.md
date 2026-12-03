@@ -138,8 +138,12 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   token right away, so the next attempt no longer fails with a token error.
   The error is shown in the login box itself, reloading the page no longer
   ends on the bare status box
-- Docs: registration rules (users) and the rules for SQLite fallback
-  migrations
+- Personal settings (user menu > Settings): the presets for new products
+  offer the status "Invisible" as well. The page is built like the settings
+  pages, with a help text from the docs next to each section (presets and
+  two-factor authentication)
+- Docs: registration rules (users), personal settings with the presets for
+  new products, and the rules for SQLite fallback migrations
 - Update `twig/twig` to 3.31.1 (minimum version raised). It fixes several
   vulnerabilities in the Twig sandbox; SwiftyEdit does not use the sandbox,
   but `composer audit` no longer reports them

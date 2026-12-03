@@ -156,6 +156,8 @@ if(!isset($product_data['status'])) {
         $product_data['status'] = 1;
     } else if($my_user_presets['status'] == 'd') {
         $product_data['status'] = 2;
+    } else if($my_user_presets['status'] == 'g') {
+        $product_data['status'] = 3;
     }
 }
 

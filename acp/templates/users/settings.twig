@@ -1,0 +1,27 @@
+{#
+ # personal settings of the logged-in user in /admin/users/settings/,
+ # rendered by acp/core/users/users-settings.php - built like the settings pages
+ # (components/settings/section.twig), but without the settings nav: every backend user
+ # opens this page, not only those who may change the settings of the site
+ #}
+<div class="subHeader d-flex align-items-center">
+    {{ title_icon|raw }} {{ title }}
+</div>
+
+{% embed 'components/settings/section.twig' with {help: help['personal-presets'], title: lang.label_products, section: 'presets'} %}
+    {% block fields %}
+        {{ inputs.status|raw }}
+        {{ inputs.product_type|raw }}
+    {% endblock %}
+{% endembed %}
+
+{# the 2FA block has its own form, it is replaced as a whole after every action (settings-writer.php) -
+   the help text is the docs section about the personal settings, its heading would be misleading here #}
+{% embed 'components/settings/section.twig' with {help: (help['2fa-personal-settings'] ?? {})|merge({title: lang.account_2fa_title})} %}
+    {% block fields %}
+        {{ twofa_card|raw }}
+    {% endblock %}
+{% endembed %}
+
+{# renders the QR code of the authenticator app setup, also after HTMX swaps #}
+<script type="module" src="{{ twofa_script }}"></script>

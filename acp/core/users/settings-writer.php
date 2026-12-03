@@ -16,20 +16,22 @@ $my_user_id = (int) $_SESSION['user_id'];
 
 // presets (moved here from data-writer.php) - merged into the stored ones,
 // which also hold flags like hide_2fa_notice (see below)
-if(isset($_POST['save_my_settings'])) {
+// the section form (components/settings/section.twig) answers with a toast
+if(($_POST['save_settings'] ?? '') === 'presets') {
 
     $save_presets = se_get_my_presets() ?? [];
-    $save_presets['status'] = sanitizeUserInputs($_POST['preset_status']);
-    $save_presets['product_type'] = sanitizeUserInputs($_POST['preset_product_type']);
-
-    $presets_json = json_encode($save_presets);
+    // only known values, anything else means "no preset"
+    $status = (string) ($_POST['preset_status'] ?? '');
+    $product_type = (string) ($_POST['preset_product_type'] ?? '');
+    $save_presets['status'] = in_array($status, ['p', 'd', 'g'], true) ? $status : '';
+    $save_presets['product_type'] = in_array($product_type, ['digital', 'deliver'], true) ? $product_type : '';
 
     $db_user->update("se_user",[
-        "user_acp_settings" => $presets_json
+        "user_acp_settings" => json_encode($save_presets)
     ],[
         "user_id" => $my_user_id
     ]);
-    echo '<div class="alert alert-success">'.$lang['msg_success_db_changed'].'</div>';
+    show_toast($lang['msg_success_db_changed'], 'success');
     exit;
 }
 
