@@ -500,16 +500,6 @@ if(is_array($product_features)) {
 $variants = array();
 $parent_product = array();
 $product_lowest_price_gross = '';
-$product_family_id = ($product_data['type'] == 'v') ? (int) $product_data['parent_id'] : (int) $product_data['id'];
-
-// "from <lowest>" in the variants box only if the family has more than one
-// price (variants or volume discounts) - same rule as the shop listing
-$product_price_range = se_get_product_price_range($product_family_id);
-if($product_price_range !== null && $product_price_range['min'] < $product_price_range['max']) {
-    $lowest_post_prices = se_posts_calc_price(str_replace('.', ',', (string) $product_price_range['min']), $tax);
-    $smarty->assign('product_lowest_price_net', strip_tags($lowest_post_prices['net']));
-    $smarty->assign('product_lowest_price_gross', strip_tags($lowest_post_prices['gross']));
-}
 
 if($product_data['type'] == 'v') {
     // this product is a variant of 'parent_id'
@@ -525,10 +515,18 @@ if($product_data['type'] == 'v') {
 
 } else {
     $variants = se_get_product_variants($product_data['id']);
-    // structured data of a main product carries the lowest family price
+    $product_price_range = se_get_product_price_range((int) $product_data['id']);
     if($product_price_range !== null) {
         $lowest_post_prices = se_posts_calc_price(str_replace('.', ',', (string) $product_price_range['min']), $tax);
+        // structured data of a main product carries the lowest family price
         $product_lowest_price_gross = strip_tags($lowest_post_prices['gross']);
+        // "from <lowest>" in the variants box only if the family has more
+        // than one price (variants or volume discounts). Variant pages show
+        // the price of the opened variant only, without a family "from".
+        if($product_price_range['min'] < $product_price_range['max']) {
+            $smarty->assign('product_lowest_price_net', strip_tags($lowest_post_prices['net']));
+            $smarty->assign('product_lowest_price_gross', $product_lowest_price_gross);
+        }
     }
     $smarty->assign('product_type', "p");
 }

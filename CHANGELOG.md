@@ -8,7 +8,7 @@ Versions are identified by version number and build (see `version.json`).
 Security fixes are listed in the release they ship with, not in advance.
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
-## 2.4.0 - 2026-12-02 (Build 26-0239)
+## 2.4.0 - 2026-12-03 (Build 26-0241)
 
 - SQLite: the three database files (`content.sqlite3`, `user.sqlite3`,
   `posts.sqlite3`) are merged into one file, `data/database/swiftyedit.sqlite3`.
@@ -54,7 +54,8 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   product and its variants have more than one price (variant prices or volume
   discounts), and only then. Before, the list skipped it when the main product
   was the cheapest, and the variants box on the product page showed it even
-  when all variants cost the same and left it out on variant pages. The amount
+  when all variants cost the same. The page of a variant shows only the price
+  of that variant, without a "from" price for the whole product. The amount
   and unit next to a "from" price are those of the product that has the
   lowest price, so the base price matches. A product with a price group no
   longer counts its own price fields towards the lowest price. New function
