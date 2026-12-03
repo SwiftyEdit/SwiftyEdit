@@ -345,7 +345,7 @@
   "label.filter.comments_by_post": "Filtern nach Post",
   "label.all_categories": "Alle Kategorien",
   "label.filter_product_categories": "Kategorien dieses Produkts",
-  "label.filter_no_category": "No category - not shown in the shop",
+  "label.filter_no_category": "Keine Kategorie - nicht im Shop angezeigt",
   "msg.filter_none_for_product_categories": "Keine Filter für die Kategorien dieses Produktes. Wählen Sie eine Kategorie oder alle anzeigen.",
   "label.categories.show_selected": "Ausgewählte Kategorien anzeigen",
   "label.categories.hide_selected": "Ausgewählte Kategorien ausblenden",
