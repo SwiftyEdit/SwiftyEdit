@@ -8,7 +8,7 @@ Versions are identified by version number and build (see `version.json`).
 Security fixes are listed in the release they ship with, not in advance.
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
-## 2.4.0 - 2026-12-03 (Build 26-0241)
+## 2.4.0 - 2026-12-04 (Build 26-0242)
 
 - SQLite: the three database files (`content.sqlite3`, `user.sqlite3`,
   `posts.sqlite3`) are merged into one file, `data/database/swiftyedit.sqlite3`.
