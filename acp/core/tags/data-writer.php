@@ -60,12 +60,12 @@ if(isset($_POST['delete_unused'])) {
     foreach(se_get_tags_with_usage() as $tag) {
         if($tag['tag_usage'] == 0) {
             se_delete_tag((int) $tag['tag_id']);
-            $deleted[] = $tag['tag_name'];
+            $deleted[] = se_db_text('se_tags', $tag['tag_name']);
         }
     }
     if(count($deleted) > 0) {
-        // the names are stored html-encoded, show_toast() prints the text as it is
-        show_toast($lang['tags_msg_deleted_unused'].' '.implode(', ', $deleted),'success');
+        // show_toast() prints the text as it is
+        show_toast($lang['tags_msg_deleted_unused'].' '.se_esc(implode(', ', $deleted)),'success');
         record_log($_SESSION['user_nick'],"delete unused tags: ".implode(', ', $deleted),8);
     } else {
         show_toast($lang['msg_info_no_entries_so_far'],'info');
@@ -77,8 +77,16 @@ if(isset($_POST['delete_unused'])) {
 if(isset($_POST['rename_tag'])) {
     $tag_id = (int) $_POST['rename_tag'];
 
-    $tag_name = sanitizeUserInputs($_POST['tag_name']);
+    // raw text once se_tags is converted, html-encoded before
+    $tag_name = se_tag_clean_name($_POST['tag_name'] ?? '');
     $tag_name_clean = clean_filename($tag_name);
+
+    // same name (only the case changed): keep the slug, so the tag's URL stays -
+    // tags from before raw data storage have a slug made from the encoded name
+    $current = $db_content->get("se_tags", ["tag_name", "tag_name_clean"], ["tag_id" => $tag_id]);
+    if(is_array($current) && mb_strtolower(trim((string) $current['tag_name'])) === mb_strtolower($tag_name)) {
+        $tag_name_clean = (string) $current['tag_name_clean'];
+    }
 
     if($tag_name !== '' && $tag_name_clean !== '') {
 
@@ -86,13 +94,15 @@ if(isset($_POST['rename_tag'])) {
         // (e.g. renaming "Flyers" to "Flyer" when "Flyer" already exists)
         // if so, merge into it instead of creating a second row with the
         // same tag_name_clean
-        $collision = $db_content->get("se_tags", ["tag_id"], [
-            "tag_name_clean" => $tag_name_clean,
-            "tag_id[!]" => $tag_id
-        ]);
+        $collision_id = se_find_tag_id(
+            $db_content->select("se_tags", "*"),
+            $tag_name,
+            $tag_name_clean,
+            $tag_id
+        );
 
-        if (!empty($collision)) {
-            se_merge_tag($tag_id, (int) $collision['tag_id']);
+        if ($collision_id !== null) {
+            se_merge_tag($tag_id, $collision_id);
             show_toast($lang['msg_success_db_changed'],'success');
         } else {
             $db_content->update("se_tags", [

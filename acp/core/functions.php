@@ -1567,8 +1567,8 @@ function se_get_label_checklist(array $checked_ids): array {
         $labels[] = [
             'id' => $label['label_id'],
             'color' => $label['label_color'],
-            // stored html-encoded, Twig escapes on output
-            'title' => html_entity_decode((string) $label['label_title'], ENT_QUOTES, 'UTF-8'),
+            // raw text, Twig escapes on output
+            'title' => se_db_text('se_labels', $label['label_title']),
             'checked' => in_array((string) $label['label_id'], $checked_ids)
         ];
     }

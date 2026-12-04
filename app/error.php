@@ -78,7 +78,7 @@ if(($page_contents['page_permalink'] ?? '') != '') {
             ?? ('/' . $swifty_slug . '?tag=' . urlencode($tag['tag_name_clean']));
         $error_content_tags[] = array(
             "tag_href" => $tag_href,
-            "tag_title" => $tag['tag_name']
+            "tag_title" => se_tag_name_for_theme($tag)
         );
     }
     $smarty->assign('content_tags', $error_content_tags);

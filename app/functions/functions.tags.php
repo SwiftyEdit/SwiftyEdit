@@ -97,22 +97,75 @@ function se_get_content_tags(string $type, int $id): array {
 
 /**
  * comma-joined tag names for one content item, ready to prefill the
- * "form-control tags" (Selectize) input on an edit form
+ * "form-control tags" (Selectize) input on an edit form - raw text, the
+ * caller escapes it for the form
  */
 function se_tags_csv_for_content(string $type, int $id): string {
 
     $tags = se_get_content_tags($type, $id);
-    $names = array_map(fn($tag) => $tag['tag_name'], $tags);
+    $names = array_map(fn($tag) => se_db_text('se_tags', $tag['tag_name']), $tags);
 
     return implode(', ', $names);
+}
+
+/**
+ * the name of a tag the way themes got it before raw data storage:
+ * html-encoded, Smarty themes print it as it is
+ *
+ * @param array $tag se_tags row
+ * @return string
+ */
+function se_tag_name_for_theme(array $tag): string {
+    return se_esc(se_db_text('se_tags', $tag['tag_name'] ?? ''));
+}
+
+/**
+ * a submitted tag name in the stored format: raw text once se_tags is
+ * converted (see se_db_is_raw()), html-encoded before
+ *
+ * @param mixed $name
+ * @return string
+ */
+function se_tag_clean_name(mixed $name): string {
+    if (se_db_is_raw('se_tags')) {
+        return se_clean_text($name);
+    }
+    return (string) sanitizeUserInputs(is_string($name) ? $name : '');
+}
+
+/**
+ * the id of an existing tag with this name, null if there is none
+ *
+ * Matches the slug or - case-insensitive - the name itself: tags created
+ * before raw data storage got their slug from the html-encoded name
+ * ("Tom &amp; Jerry" -> tom_amp_jerry), the same name typed today has
+ * another slug (tom__jerry) but is still the same tag.
+ *
+ * @param array $tags se_tags rows
+ * @param string $tag_name in the stored format (se_tag_clean_name())
+ * @param string $tag_name_clean
+ * @param int|null $except_id ignore this tag (rename)
+ * @return int|null
+ */
+function se_find_tag_id(array $tags, string $tag_name, string $tag_name_clean, ?int $except_id = null): ?int {
+    foreach ($tags as $tag) {
+        if ($except_id !== null && (int) $tag['tag_id'] === $except_id) {
+            continue;
+        }
+        if ($tag['tag_name_clean'] === $tag_name_clean
+            || mb_strtolower(trim((string) $tag['tag_name'])) === mb_strtolower(trim($tag_name))) {
+            return (int) $tag['tag_id'];
+        }
+    }
+    return null;
 }
 
 /**
  * replace the tags attached to one content item
  *
  * Accepts free-text tag names (as submitted from the "form-control tags"
- * input), creates any tag that doesn't exist yet (matched case-insensitively
- * via tag_name_clean), then replaces (delete-all, re-insert) that content
+ * input), creates any tag that doesn't exist yet (matched by slug or
+ * case-insensitive name, see se_find_tag_id()), then replaces (delete-all, re-insert) that content
  * item's relations.
  *
  * @param string $type 'page' | 'post' | 'product' | 'event'
@@ -126,7 +179,7 @@ function se_set_content_tags(string $type, int $id, array $tagNames): void {
 
     $tag_ids = [];
     foreach ($tagNames as $raw_name) {
-        $tag_name = sanitizeUserInputs($raw_name);
+        $tag_name = se_tag_clean_name($raw_name);
         if ($tag_name === '') {
             continue;
         }
@@ -135,13 +188,7 @@ function se_set_content_tags(string $type, int $id, array $tagNames): void {
             continue;
         }
 
-        $tag_id = null;
-        foreach ($existing_tags as $tag) {
-            if ($tag['tag_name_clean'] === $tag_name_clean) {
-                $tag_id = $tag['tag_id'];
-                break;
-            }
-        }
+        $tag_id = se_find_tag_id($existing_tags, $tag_name, $tag_name_clean);
 
         if ($tag_id === null) {
             $db_content->insert("se_tags", [

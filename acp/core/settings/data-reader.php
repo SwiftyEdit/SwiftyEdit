@@ -122,16 +122,14 @@ if(isset($_GET['load_api_keys'])) {
 // labels, one form per label (settings/labels-list.twig)
 if(isset($_GET['load_labels'])) {
 
-    // stored html-encoded, Twig escapes on output
-    $decode = static fn($value): string => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
-
+    // raw text, Twig escapes on output
     $labels = [];
     foreach(se_get_labels() as $label) {
         $labels[] = [
             'id' => (int) $label['label_id'],
             'color' => $label['label_color'],
-            'title' => $decode($label['label_title']),
-            'description' => $decode($label['label_description'])
+            'title' => se_db_text('se_labels', $label['label_title']),
+            'description' => se_db_text('se_labels', $label['label_description'])
         ];
     }
     echo $twig->render('settings/labels-list.twig', [

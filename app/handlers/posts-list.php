@@ -358,7 +358,7 @@ foreach($get_posts as $k => $post) {
             ?? ('/' . $swifty_slug . $mod_slug . '?tag=' . urlencode($tag['tag_name_clean']));
         $content_tags[] = array(
             "tag_href" => $tag_href,
-            "tag_title" => $tag['tag_name']
+            "tag_title" => se_tag_name_for_theme($tag)
         );
     }
     $get_posts[$k]['content_tags'] = $content_tags;

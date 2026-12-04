@@ -322,7 +322,7 @@ function se_api_tags(string $type, int $id): array {
     $tags = [];
     foreach (se_get_content_tags($type, $id) as $tag) {
         $tags[] = [
-            'name' => se_api_plain($tag['tag_name']),
+            'name' => se_db_text('se_tags', $tag['tag_name']),
             'slug' => $tag['tag_name_clean']
         ];
     }

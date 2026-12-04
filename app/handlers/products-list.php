@@ -553,7 +553,7 @@ foreach ($get_products as $k => $post) {
             ?? ($filter_base_url . '?tag=' . urlencode($tag['tag_name_clean']));
         $content_tags[] = array(
             "tag_href" => $tag_href,
-            "tag_title" => $tag['tag_name']
+            "tag_title" => se_tag_name_for_theme($tag)
         );
     }
     $get_products[$k]['content_tags'] = $content_tags;

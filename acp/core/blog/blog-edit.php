@@ -267,7 +267,7 @@ echo $twig->render($form_template, [
     'images' => $images,
     'categories' => se_get_category_checklist($checked_categories),
     'labels' => se_get_label_checklist($checked_labels),
-    'content_tags' => $decode(se_tags_csv_for_content('post', (int) ($post_data['post_id'] ?? 0))),
+    'content_tags' => se_tags_csv_for_content('post', (int) ($post_data['post_id'] ?? 0)),
     'releasedate' => $post_releasedate,
     'main_category_options' => $main_category_options,
     'file_options' => $file_options,

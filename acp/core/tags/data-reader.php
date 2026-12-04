@@ -68,7 +68,7 @@ if($_REQUEST['action'] == 'list') {
     $tags = [];
     foreach(se_get_tags() as $tag) {
 
-        $name = $decode($tag['tag_name']);
+        $name = se_db_text('se_tags', $tag['tag_name']);
 
         $matches = true;
         foreach($keywords as $keyword) {

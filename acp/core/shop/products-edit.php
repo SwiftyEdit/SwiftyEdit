@@ -557,7 +557,7 @@ echo $twig->render('shop/product-form.twig', [
     'guarantee_label_options' => se_media_image_paths(),
     'volume_discounts' => $volume_discounts,
     'translation_urls' => $translation_urls,
-    'content_tags' => $decode(se_tags_csv_for_content('product', (int) ($product_data['id'] ?? 0))),
+    'content_tags' => se_tags_csv_for_content('product', (int) ($product_data['id'] ?? 0)),
     'se_base_url' => $se_base_url,
     'releasedate' => $releasedate,
     'releasedate_max' => $releasedate_max,

@@ -10,15 +10,20 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
 ## 2.5.0 - 2026-12-04 (Build 26-0244)
 
-- Raw data storage, first table: categories store their name, title,
-  description and keywords as typed, no longer html-encoded. Escaping happens
-  on output. The update converts the existing categories once and saves a
-  copy of the table as JSON in `data/backups/` first. Characters like `<`,
-  `>`, quotes and `&` are kept as typed instead of being removed or encoded,
-  teaser and text stay HTML as before
-- Themes get the category values in the same html-encoded form as before, no
-  changes needed. Add-ons that read `se_categories` directly get raw text now
-  and must escape it on output
+- Raw data storage: categories (name, title, description, keywords), tags
+  (name) and labels (title, description) store their texts as typed, no
+  longer html-encoded. Escaping happens on output. The update converts the
+  existing data once and saves a copy of the tables as JSON in
+  `data/backups/` first. Characters like `<`, `>`, quotes and `&` are kept as
+  typed instead of being removed or encoded, category teaser and text stay
+  HTML as before
+- Themes get categories and tag names in the same html-encoded form as
+  before, no changes needed. Add-ons that read `se_categories`, `se_tags` or
+  `se_labels` directly get raw text now and must escape it on output
+- Tags: the URLs of existing tags stay the same. A tag typed again with the
+  same name (any case) is recognized even if its URL was made from the old
+  encoded name, renaming a tag only in case keeps its URL
+- Tag pages: the page title was escaped twice (`&amp;amp;` in the browser tab)
 - Default theme: the keywords meta tag is escaped now (`head.tpl`,
   `{$page_meta_keywords|htmlentities}`), quotes in the keywords broke the tag.
   Custom themes with their own `head.tpl` should do the same

@@ -91,7 +91,7 @@ $labels = [];
 foreach($se_labels as $label) {
     $labels[] = [
         'id' => $label['label_id'],
-        'title' => html_entity_decode((string) $label['label_title'], ENT_QUOTES, 'UTF-8'),
+        'title' => se_db_text('se_labels', $label['label_title']),
         'color' => $label['label_color'],
         'checked' => in_array((string) $label['label_id'], $checked_labels)
     ];

@@ -134,7 +134,7 @@ $inputs['canonical_url'] = se_print_form_input([
 ]);
 $inputs['content_tags'] = se_print_form_input([
     "input_name" => "content_tags",
-    "input_value" => se_tags_csv_for_content('page', (int) $current_page_id),
+    "input_value" => se_esc(se_tags_csv_for_content('page', (int) $current_page_id)),
     "label" => $lang['label_tags'],
     "input_classes" => "form-control tags",
     "type" => "text"

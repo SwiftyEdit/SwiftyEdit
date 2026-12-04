@@ -367,7 +367,7 @@ function se_list_pages(?array $data, array $list = []): string {
                     if($page_label == $l['label_id']) {
                         $labels[] = [
                             'color' => $l['label_color'],
-                            'title' => $decode($l['label_title'].' '.$l['label_description'])
+                            'title' => se_db_text('se_labels', $l['label_title']).' '.se_db_text('se_labels', $l['label_description'])
                         ];
                     }
                 }

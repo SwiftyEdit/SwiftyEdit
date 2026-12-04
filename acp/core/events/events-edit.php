@@ -214,7 +214,7 @@ echo $twig->render('events/event-form.twig', [
     'images' => $images,
     'categories' => se_get_category_checklist($checked_categories),
     'labels' => se_get_label_checklist($checked_labels),
-    'content_tags' => $decode(se_tags_csv_for_content('event', (int) ($id ?? 0))),
+    'content_tags' => se_tags_csv_for_content('event', (int) ($id ?? 0)),
     'releasedate' => $format_date($post_data['releasedate'] ?? 0),
     'event_start' => $format_date($post_data['event_startdate'] ?? 0),
     'event_end' => $format_date($post_data['event_enddate'] ?? 0),
