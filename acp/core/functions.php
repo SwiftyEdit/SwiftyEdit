@@ -1534,12 +1534,12 @@ function se_get_category_checklist(array $checked_hashes): array {
 
     $categories = [];
     foreach(se_get_categories() as $cat) {
-        // stored html-encoded, Twig escapes on output
-        $description = html_entity_decode((string) ($cat['cat_description'] ?? ''), ENT_QUOTES, 'UTF-8');
+        // raw text, Twig escapes on output
+        $description = se_db_text('se_categories', $cat['cat_description'] ?? '');
         $categories[] = [
             'id' => (int) $cat['cat_id'],
             'hash' => $cat['cat_hash'],
-            'name' => html_entity_decode((string) $cat['cat_name'], ENT_QUOTES, 'UTF-8'),
+            'name' => se_db_text('se_categories', $cat['cat_name']),
             'description' => trim(first_words($description, 10)) ?: '...',
             'flag' => return_language_flag_src($cat['cat_lang']),
             'checked' => in_array($cat['cat_hash'], $checked_hashes)

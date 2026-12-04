@@ -66,6 +66,40 @@ function se_clean_text(mixed $value, bool $multiline = false): string {
 }
 
 /**
+ * Does this table already store raw text? True once its field types are
+ * active, i.e. its migration ran. Before that, text columns hold the old
+ * html-encoded values.
+ *
+ * Only needed while installations can run new code on unconverted data
+ * (an update until its migrations ran) - remove with the V3 cleanup.
+ *
+ * @param string $table
+ * @return bool
+ */
+function se_db_is_raw(string $table): bool {
+    global $db_content;
+    return ($db_content instanceof SeMedoo) && $db_content->se_types_active($table);
+}
+
+/**
+ * A stored text value as raw text, whether the table is converted already
+ * (raw) or not (html-encoded) - see se_db_is_raw()
+ *
+ * @param string $table
+ * @param mixed $value
+ * @return string
+ */
+function se_db_text(string $table, mixed $value): string {
+    if(!is_scalar($value)) {
+        return '';
+    }
+    if(se_db_is_raw($table)) {
+        return (string) $value;
+    }
+    return html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+/**
  * Register the field types of a plugin table
  *
  * @param string $table table name, e.g. "se_myplugin_items"

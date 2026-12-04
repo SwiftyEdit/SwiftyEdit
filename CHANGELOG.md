@@ -8,6 +8,28 @@ Versions are identified by version number and build (see `version.json`).
 Security fixes are listed in the release they ship with, not in advance.
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
+## 2.5.0 - 2026-12-04 (Build 26-0244)
+
+- Raw data storage, first table: categories store their name, title,
+  description and keywords as typed, no longer html-encoded. Escaping happens
+  on output. The update converts the existing categories once and saves a
+  copy of the table as JSON in `data/backups/` first. Characters like `<`,
+  `>`, quotes and `&` are kept as typed instead of being removed or encoded,
+  teaser and text stay HTML as before
+- Themes get the category values in the same html-encoded form as before, no
+  changes needed. Add-ons that read `se_categories` directly get raw text now
+  and must escape it on output
+- Default theme: the keywords meta tag is escaped now (`head.tpl`,
+  `{$page_meta_keywords|htmlentities}`), quotes in the keywords broke the tag.
+  Custom themes with their own `head.tpl` should do the same
+- For developers: field types per column. A table lists its columns in
+  `install/contents/se_*.php` as `$columns` (SQL definition and type), the
+  database connections (`SeMedoo`, a subclass of Medoo) bring every value of
+  `insert()`/`update()` into the stored format of its type once the table is
+  converted. New functions `se_esc()` (escape for HTML output),
+  `se_clean_text()`, `se_field_clean()` and `se_register_field_types()` for
+  plugin tables
+
 ## 2.4.1 - 2026-12-04 (Build 26-0243)
 
 - Product editor: a warning below the slug field shows other products that use

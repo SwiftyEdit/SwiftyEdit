@@ -240,6 +240,39 @@ function se_updateCategoriesCache() {
 	file_put_contents($cache_file, json_encode($categories, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 }
 
+/**
+ * A category row in the form themes got before raw data storage
+ *
+ * se_categories stores plain text raw (raw data storage). Smarty themes print the
+ * values unescaped and expect them html-encoded, so they are escaped here,
+ * where the categories are handed to the frontend. The values of the theme
+ * fields (cat_template_values) were stored with htmlentities() and are
+ * encoded the same way. Teaser and text are HTML and stay as they are.
+ *
+ * @param array $category row from se_categories / se_get_categories()
+ * @return array
+ */
+function se_category_for_theme(array $category): array {
+
+	foreach(['cat_name', 'cat_title', 'cat_description', 'cat_keywords'] as $key) {
+		if(isset($category[$key])) {
+			$category[$key] = se_esc(se_db_text('se_categories', $category[$key]));
+		}
+	}
+
+	$values = json_decode((string) ($category['cat_template_values'] ?? ''), true);
+	if(is_array($values)) {
+		foreach($values as $key => $value) {
+			if(is_string($value)) {
+				$values[$key] = htmlentities(se_db_text('se_categories', $value), ENT_QUOTES, 'UTF-8');
+			}
+		}
+		$category['cat_template_values'] = json_encode($values, JSON_UNESCAPED_UNICODE);
+	}
+
+	return $category;
+}
+
 
 /**
  * get all comments

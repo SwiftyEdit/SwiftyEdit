@@ -54,9 +54,10 @@ class SeMedoo extends Medoo {
     }
 
     /**
-     * Are the field types of this table in effect?
+     * Are the field types of this table in effect? Then its text columns
+     * hold raw text (see se_db_is_raw()).
      */
-    private function se_types_active(string $table): bool {
+    public function se_types_active(string $table): bool {
 
         if(array_key_exists($table, $this->se_active_tables)) {
             return $this->se_active_tables[$table];

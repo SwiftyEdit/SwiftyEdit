@@ -101,7 +101,7 @@ if($form == 'group') {
     foreach(se_get_categories() as $cat) {
         $categories[] = [
             'hash' => $cat['cat_hash'],
-            'name' => html_entity_decode((string) $cat['cat_name'], ENT_QUOTES, 'UTF-8'),
+            'name' => se_db_text('se_categories', $cat['cat_name']),
             'lang' => $cat['cat_lang'],
             'checked' => in_array($cat['cat_hash'], $group_categories)
         ];

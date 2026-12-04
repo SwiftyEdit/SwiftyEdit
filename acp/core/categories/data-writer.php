@@ -52,20 +52,29 @@ if (isset($_POST['save_category'])) {
     } else {
         $cat_name_clean = clean_filename($_POST['cat_name_clean']);
     }
-    $cat_name = sanitizeUserInputs($_POST['cat_name']);
-    $cat_lang = sanitizeUserInputs($_POST['cat_lang']);
-    $cat_title = sanitizeUserInputs($_POST['cat_title']);
-    $cat_description = sanitizeUserInputs($_POST['cat_description']);
-    $cat_keywords = sanitizeUserInputs($_POST['cat_keywords']);
+    // plain text is stored raw, the field types of se_categories clean it
+    // (see install/contents/se_categories.php). Until the table is converted
+    // by its migration, the old html-encoded format is kept - no mixed data.
+    $raw = se_db_is_raw('se_categories');
+    $text = static fn($value): string => $raw ? se_clean_text($value) : (string) sanitizeUserInputs(is_string($value) ? $value : '');
+
+    $cat_name = $text($_POST['cat_name'] ?? '');
+    $cat_lang = $text($_POST['cat_lang'] ?? '');
+    $cat_title = $text($_POST['cat_title'] ?? '');
+    $cat_description = $text($_POST['cat_description'] ?? '');
+    $cat_keywords = $text($_POST['cat_keywords'] ?? '');
     $cat_sort = (int) $_POST['cat_sort'];
-    $cat_template = sanitizeUserInputs($_POST['cat_template']);
+    $cat_template = $text($_POST['cat_template'] ?? '');
 
     // check for theme values from themes/$cat_template/php/category-values.php
     $cat_template_values = '';
     $theme_values = [];
     if (isset($_POST['theme_values']) && is_array($_POST['theme_values'])) {
         foreach($_POST['theme_values'] as $k => $v) {
-            $theme_values[$k] = htmlentities(stripslashes($v), ENT_QUOTES);
+            if(!is_string($v)) {
+                continue;
+            }
+            $theme_values[$k] = $raw ? $v : htmlentities(stripslashes($v), ENT_QUOTES);
         }
         $cat_template_values = json_encode($theme_values,JSON_UNESCAPED_UNICODE);
     }

@@ -393,7 +393,7 @@ $categories = [];
 foreach(se_get_categories() as $category) {
     $categories[] = [
         'hash' => $category['cat_hash'],
-        'name' => $decode($category['cat_name']),
+        'name' => se_db_text('se_categories', $category['cat_name']),
         'lang' => $category['cat_lang'],
         'checked' => in_array($category['cat_hash'], $checked_categories)
     ];

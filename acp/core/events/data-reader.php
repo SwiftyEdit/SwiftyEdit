@@ -98,8 +98,8 @@ if($_REQUEST['action'] == 'list_events') {
     $categories_by_hash = [];
     foreach(se_get_categories() as $cat) {
         $categories_by_hash[$cat['cat_hash']] = [
-            'name' => $decode($cat['cat_name']),
-            'description' => $decode($cat['cat_description'] ?? '')
+            'name' => se_db_text('se_categories', $cat['cat_name']),
+            'description' => se_db_text('se_categories', $cat['cat_description'] ?? '')
         ];
     }
 

@@ -264,7 +264,7 @@ function se_api_categories(mixed $hashes): array {
     foreach (se_get_categories() as $category) {
         if (in_array($category['cat_hash'], $record_hashes, true)) {
             $categories[] = [
-                'name' => se_api_plain($category['cat_name']),
+                'name' => se_db_text('se_categories', $category['cat_name']),
                 'slug' => $category['cat_name_clean']
             ];
         }
@@ -730,7 +730,8 @@ function se_api_format_category(array $category, array $options = []): array {
     $text = (string) $category['cat_text'];
     if (!empty($options['render'])) {
         $render_vars = [
-            'page_title' => $category['cat_title'] != '' ? $category['cat_title'] : $category['cat_name']
+            // snippet variables are html-encoded, like the page title in the frontend
+            'page_title' => se_esc(se_db_text('se_categories', $category['cat_title'] != '' ? $category['cat_title'] : $category['cat_name']))
         ];
         $teaser = se_api_render_text($teaser, (string) $category['cat_lang'], $render_vars);
         $text = se_api_render_text($text, (string) $category['cat_lang'], $render_vars);
@@ -740,13 +741,13 @@ function se_api_format_category(array $category, array $options = []): array {
         'id' => (int) $category['cat_id'],
         'uuid' => ($category['uuid'] ?? '') !== '' ? $category['uuid'] : null,
         'lang' => $category['cat_lang'],
-        'name' => se_api_plain($category['cat_name']),
+        'name' => se_db_text('se_categories', $category['cat_name']),
         'slug' => $category['cat_name_clean'],
-        'title' => se_api_plain($category['cat_title']),
+        'title' => se_db_text('se_categories', $category['cat_title']),
         'teaser' => $teaser,
         'text' => $text,
-        'description' => se_api_plain($category['cat_description']),
-        'keywords' => se_api_plain($category['cat_keywords']),
+        'description' => se_db_text('se_categories', $category['cat_description']),
+        'keywords' => se_db_text('se_categories', $category['cat_keywords']),
         'images' => se_api_image_urls($category['cat_thumbnail']),
         'sort' => (int) $category['cat_sort']
     ];

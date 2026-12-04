@@ -123,8 +123,8 @@ if($_REQUEST['action'] == 'list_products') {
     $categories_by_hash = [];
     foreach(se_get_categories() as $cat) {
         $categories_by_hash[$cat['cat_hash']] = [
-            'name' => $decode($cat['cat_name']),
-            'description' => $decode($cat['cat_description'] ?? '')
+            'name' => se_db_text('se_categories', $cat['cat_name']),
+            'description' => se_db_text('se_categories', $cat['cat_description'] ?? '')
         ];
     }
 
@@ -335,7 +335,7 @@ if($_REQUEST['action'] == 'list_categories') {
     foreach(se_get_categories() as $category) {
         $items[] = [
             'value' => $category['cat_hash'],
-            'label' => $decode($category['cat_name']),
+            'label' => se_db_text('se_categories', $category['cat_name']),
             'active' => in_array($category['cat_hash'], $active_categories),
             'flag' => return_language_flag_src($category['cat_lang'])
         ];
@@ -471,7 +471,7 @@ if($_REQUEST['action'] == 'list_filters') {
 
     $category_names = [];
     foreach(se_get_categories() as $cat) {
-        $category_names[$cat['cat_hash']] = $decode($cat['cat_name']);
+        $category_names[$cat['cat_hash']] = se_db_text('se_categories', $cat['cat_name']);
     }
 
     $type_icons = [

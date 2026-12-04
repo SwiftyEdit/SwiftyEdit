@@ -43,13 +43,13 @@ if(!empty($get_category)) {
 }
 
 /*
- * the form helpers print the values as they are: the text fields are stored
- * html-encoded (sanitizeUserInputs) and are passed unchanged, teaser and text
- * are stored as html (se_purify_html) and are escaped for the textarea
+ * the form helpers print the values as they are, so everything is escaped
+ * here: the text fields are raw text (se_db_text() also covers a table that
+ * isn't converted yet), teaser and text are stored as html (se_purify_html)
  */
 $text_input = static fn(string $name, string $label, string $classes = 'form-control') => se_print_form_input([
     "input_name" => $name,
-    "input_value" => $get_category[$name] ?? '',
+    "input_value" => se_esc(se_db_text('se_categories', $get_category[$name] ?? '')),
     "input_classes" => $classes,
     "label" => $label,
     "type" => "text"
@@ -74,7 +74,7 @@ $inputs = [
 
 $inputs['description'] = se_print_form_input([
     "input_name" => "cat_description",
-    "input_value" => $get_category['cat_description'] ?? '',
+    "input_value" => se_esc(se_db_text('se_categories', $get_category['cat_description'] ?? '')),
     "input_classes" => "form-control count-chars",
     "label" => $lang['label_description'],
     "type" => "textarea"
@@ -122,10 +122,23 @@ foreach(get_all_templates() as $theme) {
     ];
 }
 
+// header card above the form (components/edit-header.twig) - title falls back to the link name
+$header = [
+    'mode' => ($category_id !== null) ? 'edit' : 'new',
+    'title' => se_db_text('se_categories', ($get_category['cat_title'] ?? '') ?: ($get_category['cat_name'] ?? '')),
+    'language' => ($get_category['cat_lang'] ?? '') ?: $se_settings['default_language'],
+    'slug' => $get_category['cat_name_clean'] ?? ''
+];
+
 /*
  * theme values: the theme of the category (or the default theme) can add
  * its own fields via php/category-values.php, they are posted as theme_values[...]
+ * The themes read $get_category in the html-encoded form they know
+ * (see se_category_for_theme()).
  */
+if(!empty($get_category)) {
+    $get_category = se_category_for_theme($get_category);
+}
 $theme_base = SE_ROOT.'public/assets/themes/'.($cat_template == 'use_standard' ? $se_settings['template'] : $cat_template);
 $theme_values = null;
 foreach(['category-values.php', 'category_values.php'] as $file) {
@@ -140,15 +153,6 @@ foreach(['category-values.php', 'category_values.php'] as $file) {
         break;
     }
 }
-
-// header card above the form (components/edit-header.twig) - title falls back to the link name
-$decode = static fn($value): string => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
-$header = [
-    'mode' => ($category_id !== null) ? 'edit' : 'new',
-    'title' => $decode(($get_category['cat_title'] ?? '') ?: ($get_category['cat_name'] ?? '')),
-    'language' => ($get_category['cat_lang'] ?? '') ?: $se_settings['default_language'],
-    'slug' => $decode($get_category['cat_name_clean'] ?? '')
-];
 
 echo $twig->render('categories/edit-form.twig', [
     'header' => $header,

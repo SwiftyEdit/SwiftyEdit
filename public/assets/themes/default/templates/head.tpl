@@ -10,7 +10,7 @@
 {else}
 	<meta name="description" content="{$prefs_pagedescription|htmlentities}" />
 {/if}
-<meta name="keywords" content="{$page_meta_keywords}" />
+<meta name="keywords" content="{$page_meta_keywords|htmlentities}" />
 <meta name="date" content="{$page_meta_date}" />
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
