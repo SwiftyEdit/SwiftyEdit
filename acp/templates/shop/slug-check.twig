@@ -1,0 +1,17 @@
+{#
+ # warning below the slug field of the product form,
+ # loaded by the shop data-reader (action check_slug)
+ # products: list of {id, title} - other products with the same slug and language
+ # is_duplicate: the form shows an unsaved copy, saving it as a variant keeps the slug on purpose
+ #}
+<div class="alert alert-warning small mt-2 mb-0" role="alert">
+    {{ icon.exclamation_triangle|raw }} {{ lang.msg_info_slug_in_use }}
+    <div class="mt-1">
+        {% for product in products %}
+            <a href="/admin/shop/edit/{{ product.id }}/" title="{{ product.title }}" class="btn btn-default btn-sm me-1 mb-1" target="_blank">#{{ product.id }} {{ product.title }}</a>
+        {% endfor %}
+    </div>
+    {% if is_duplicate %}
+        <div class="text-muted">{{ lang.msg_info_slug_in_use_variant }}</div>
+    {% endif %}
+</div>

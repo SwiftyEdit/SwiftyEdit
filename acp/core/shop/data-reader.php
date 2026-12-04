@@ -684,24 +684,84 @@ if($_REQUEST['action'] == 'check_missing_sku') {
     exit;
 }
 
-// check for double slugs
+// slug check of the product form: other products in the same language with this slug.
+// Variants share the slug of their main product on purpose, so the whole family
+// of the edited product (main product + variants) is ignored.
+// The frontend looks up products by slug and language only (se_get_product_data_by_slug),
+// so a conflict means only one of the products can be reached.
+if($_REQUEST['action'] == 'check_slug') {
+    $check_slug = rtrim(se_clean_permalink((string) ($_REQUEST['slug'] ?? '')), '/');
+    $check_lang = (string) ($_REQUEST['product_lang'] ?? '');
+    $edit_id = (int) ($_REQUEST['edit_id'] ?? 0);
+    $parent_id = (int) ($_REQUEST['parent_id'] ?? 0);
+
+    // an empty slug is generated from the title on save, nothing to check yet
+    if($check_slug == '' || $check_lang == '') {
+        exit;
+    }
+
+    // a duplicate is not saved yet - edit_id is the product it was copied from,
+    // which is a conflict when the copy is saved as a new product
+    $is_duplicate = (($_REQUEST['duplicate'] ?? '') == '1');
+    $family_id = $is_duplicate ? 0 : ($parent_id > 0 ? $parent_id : $edit_id);
+
+    $conflicts = $db_posts->select("se_products", ["id", "parent_id", "title"], [
+        "slug" => [$check_slug, $check_slug . '/'],
+        "product_lang" => $check_lang
+    ]);
+
+    $conflicts = array_values(array_filter($conflicts, static function ($product) use ($family_id) {
+        if($family_id == 0) {
+            return true;
+        }
+        return (int) $product['id'] != $family_id && (int) $product['parent_id'] != $family_id;
+    }));
+
+    if(count($conflicts) > 0) {
+        echo $twig->render('shop/slug-check.twig', [
+            'is_duplicate' => $is_duplicate,
+            'products' => array_map(static fn($item) => ['id' => $item['id'], 'title' => $decode($item['title'])], $conflicts)
+        ]);
+    }
+    exit;
+}
+
+// check for double slugs - same rules as the slug check of the product form (action check_slug):
+// a conflict are products of different families (main product + its variants)
+// with the same slug in the same language. Variants share the slug of their main product on purpose.
 if($_REQUEST['action'] == 'check_double_slugs') {
-    $products = $db_posts->select("se_products", ["id", "slug", "title"]);
-    $counts = array_count_values(array_column($products, 'slug'));
+    $products = $db_posts->select("se_products", ["id", "parent_id", "slug", "title", "product_lang"], [
+        "ORDER" => ["id" => "ASC"]
+    ]);
+
+    // group by language and slug (with or without trailing slash, like the frontend lookup)
+    $by_slug = [];
+    foreach($products as $product) {
+        $slug = rtrim((string) $product['slug'], '/');
+        if($slug == '') {
+            continue;
+        }
+        $by_slug[$product['product_lang'] . '|' . $slug][] = $product;
+    }
+
     $groups = [];
     $cnt_duplicates = 0;
-    foreach($products as $product) {
-        if($counts[$product['slug']] > 1) {
-            $groups[$product['slug']]['name'] = $product['slug'];
-            $groups[$product['slug']]['products'][] = ['id' => $product['id'], 'title' => $decode($product['title'])];
-            $cnt_duplicates++;
+    foreach($by_slug as $items) {
+        $families = array_unique(array_map(static fn($item) => (int) $item['parent_id'] > 0 ? (int) $item['parent_id'] : (int) $item['id'], $items));
+        if(count($families) < 2) {
+            continue;
         }
+        $groups[] = [
+            'name' => strtoupper((string) $items[0]['product_lang']) . ' ' . rtrim((string) $items[0]['slug'], '/') . '/',
+            'products' => array_map(static fn($item) => ['id' => $item['id'], 'title' => $decode($item['title'])], $items)
+        ];
+        $cnt_duplicates += count($items);
     }
     echo $twig->render('shop/check.twig', [
         'id' => 'collapse_double_slugs',
         'title' => 'Double Slugs',
         'count' => $cnt_duplicates,
-        'groups' => array_values($groups)
+        'groups' => $groups
     ]);
     exit;
 }

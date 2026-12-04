@@ -8,6 +8,18 @@ Versions are identified by version number and build (see `version.json`).
 Security fixes are listed in the release they ship with, not in advance.
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
+## 2.4.1 - 2026-12-04 (Build 26-0243)
+
+- Product editor: a warning below the slug field shows other products that use
+  the same slug in the same language (the shop can only show one of them under
+  that URL), with links to them. It is checked when the editor opens and while
+  typing. Variants share the slug of their main product on purpose and don't
+  count
+- The "Double Slugs" check in the product list only shows real conflicts now:
+  products of different families with the same slug in the same language.
+  Variants with the slug of their main product and the same slug in another
+  language are no longer listed
+
 ## 2.4.0 - 2026-12-04 (Build 26-0242)
 
 - SQLite: the three database files (`content.sqlite3`, `user.sqlite3`,
