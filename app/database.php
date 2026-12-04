@@ -26,14 +26,16 @@ if(!defined('SE_SECTION')) {
 	die("PERMISSION DENIED!");
 }
 
-use Medoo\Medoo;
+// Medoo with field types for insert()/update(), see app/functions/functions.fieldtypes.php
+require_once SE_ROOT.'/app/classes/SeMedoo.php';
+require_once SE_ROOT.'/app/functions/functions.fieldtypes.php';
 
 if(is_file(SE_ROOT.'/config_database.php')) {
 	include SE_ROOT.'/config_database.php';
 	
 	$db_type = 'mysql';
 	 
-	$database = new Medoo([
+	$database = new SeMedoo([
 		'type' => 'mysql',
 		'database' => "$database_name",
 		'host' => "$database_host",
@@ -67,16 +69,16 @@ if(is_file(SE_ROOT.'/config_database.php')) {
 		define("USER_DB", "$se_db_user");
 		define("POSTS_DB", "$se_db_posts");
 
-		$db_content = new Medoo(['type' => 'sqlite', 'database' => CONTENT_DB]);
-		$db_user = new Medoo(['type' => 'sqlite', 'database' => USER_DB]);
-		$db_posts = new Medoo(['type' => 'sqlite', 'database' => POSTS_DB]);
+		$db_content = new SeMedoo(['type' => 'sqlite', 'database' => CONTENT_DB]);
+		$db_user = new SeMedoo(['type' => 'sqlite', 'database' => USER_DB]);
+		$db_posts = new SeMedoo(['type' => 'sqlite', 'database' => POSTS_DB]);
 	} else {
 		// CONTENT_DB, USER_DB and POSTS_DB are deprecated, all point to the one file
 		define("CONTENT_DB", "$se_db_file");
 		define("USER_DB", "$se_db_file");
 		define("POSTS_DB", "$se_db_file");
 
-		$db_content = new Medoo(['type' => 'sqlite', 'database' => $se_db_file]);
+		$db_content = new SeMedoo(['type' => 'sqlite', 'database' => $se_db_file]);
 		$db_user = $db_content;
 		$db_posts = $db_content;
 	}
