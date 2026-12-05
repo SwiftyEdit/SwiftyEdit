@@ -16,8 +16,9 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   link fields), the titles of product features and options, pages (title,
   link name, meta data, classes, canonical URL, thumbnails, theme fields - also
   in the page versions), products (all text fields, canonical/RSS/product
-  URL), comments (name, mail, text) and the media library (title, alt text,
-  caption, keywords, link, credits, license, version, notes) store their
+  URL), comments (name, mail, text), the media library (title, alt text,
+  caption, keywords, link, credits, license, version, notes) and price groups
+  (title, unit, unit content) store their
   texts as typed, no longer html-encoded. Escaping happens on output. The update converts the
   existing data once and saves a copy of the tables as JSON in
   `data/backups/` first. Characters like `<`, `>`, quotes and `&` are kept as
@@ -31,7 +32,7 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   Page permalinks, short links, redirects, funnel URIs and translation URLs
   and the slugs and translation URLs of products stay as they are for now
 - Themes get categories, tag names, filter titles, posts, events, snippets,
-  features, options, pages, products, comments and media in the same html-encoded form as before, no
+  features, options, pages, products, comments, media and price groups in the same html-encoded form as before, no
   changes needed (also `page-values.php` of a theme in the page form).
   `se_get_post_data()`, `se_get_event_data()`, `se_get_post_entries()`,
   `se_get_event_entries()`, `se_get_snippet()`, `se_get_posts_features()`,
@@ -39,12 +40,13 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   `se_search_pages()`, `se_get_products()`, `se_get_product_data()`,
   `se_get_product_data_by_slug()`, `se_get_product_variants()`,
   `se_search_products()`, `se_get_comments()`, `se_get_comment()`,
-  `se_get_media_data()`, `se_get_media_data_by_id()` and the `[image]`/`[file]`
+  `se_get_media_data()`, `se_get_media_data_by_id()`, `se_get_price_groups()`,
+  `se_get_price_group_data()` and the `[image]`/`[file]`
   shortcodes also still return the encoded form (comments with `<br />`), like the
   navigation cache and the `page.deleted` hook. Add-ons that read
   `se_categories`, `se_tags`, `se_labels`, `se_filter`, `se_posts`,
   `se_events`, `se_snippets`, `se_pages`, `se_pages_cache`, `se_products`,
-  `se_comments` or `se_media` directly get raw text now and must escape it on
+  `se_comments`, `se_media` or `se_prices` directly get raw text now and must escape it on
   output
 - Pages: the search (frontend, page list, ACP live search) finds titles and
   keywords with umlauts, `&` or quotes; the API returns the canonical URL and

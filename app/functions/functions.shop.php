@@ -2625,7 +2625,8 @@ function se_get_price_groups() {
 
     $groups = $db_posts->select("se_prices", "*");
 
-    return $groups;
+    // themes get the stored format from before raw data storage
+    return is_array($groups) ? array_map('se_price_group_legacy_row', $groups) : $groups;
 }
 
 /**
@@ -2637,7 +2638,19 @@ function se_get_price_group_data($hash) {
     $data = $db_posts->get("se_prices", "*",[
         "hash" => $hash
     ]);
-    return $data;
+    return is_array($data) ? se_price_group_legacy_row($data) : $data;
+}
+
+/**
+ * A price group row in the format it was stored in before raw data storage
+ * (title, unit and unit content html-encoded), for themes and add-ons.
+ * Unchanged while the table is not converted yet.
+ *
+ * @param array $group
+ * @return array
+ */
+function se_price_group_legacy_row(array $group): array {
+    return se_db_legacy_row('se_prices', $group, array_fill_keys(['title', 'unit', 'unit_content'], 'chars'));
 }
 
 /**

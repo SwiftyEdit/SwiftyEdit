@@ -171,8 +171,14 @@ function se_get_field_types(string $table): ?array {
         return $core[$table];
     }
 
+    // table files whose name differs from the table name
+    $file_names = [
+        'se_prices' => 'se_price_groups',
+        'se_logs' => 'se_log'
+    ];
+
     $core[$table] = null;
-    $file = SE_ROOT.'/install/contents/'.$table.'.php';
+    $file = SE_ROOT.'/install/contents/'.($file_names[$table] ?? $table).'.php';
     if(!preg_match('/^[a-z0-9_]+$/', $table) || !is_file($file)) {
         return null;
     }

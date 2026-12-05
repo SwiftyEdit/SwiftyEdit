@@ -221,9 +221,12 @@ if(isset($_POST['save_product']) OR isset($_POST['save_variant'])) {
 
 // save or update price groups
 if(isset($_POST['save_price'])) {
-    $group_title = sanitizeUserInputs($_POST['title'] ?? '');
-    $unit = sanitizeUserInputs($_POST['unit'] ?? '');
-    $unit_content = sanitizeUserInputs($_POST['unit_content'] ?? '');
+    // raw data storage: the texts are stored as typed, the field types clean them
+    $raw = se_db_is_raw('se_prices');
+    $clean = static fn(string $value): string => $raw ? $value : sanitizeUserInputs($value);
+    $group_title = $clean((string) ($_POST['title'] ?? ''));
+    $unit = $clean((string) ($_POST['unit'] ?? ''));
+    $unit_content = $clean((string) ($_POST['unit_content'] ?? ''));
     // prices are stored with a decimal comma and without thousands separator,
     // like the products (1.234,56 and 1234.56 -> 1234,56)
     $price_net = (string) se_sanitize_price($_POST['price_net'] ?? '');

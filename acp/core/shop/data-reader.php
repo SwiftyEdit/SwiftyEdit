@@ -325,10 +325,10 @@ if($show_form) {
     echo $twig->render('shop/price-group-form.twig', [
         'group' => [
             'id' => $price_group['id'] ?? 'new',
-            'title' => $decode($price_group['title'] ?? ''),
+            'title' => se_db_text('se_prices', $price_group['title'] ?? ''),
             'amount' => $price_group['amount'] ?? '',
-            'unit' => $decode($price_group['unit'] ?? ''),
-            'unit_content' => $decode($price_group['unit_content'] ?? ''),
+            'unit' => se_db_text('se_prices', $price_group['unit'] ?? ''),
+            'unit_content' => se_db_text('se_prices', $price_group['unit_content'] ?? ''),
             'price_net' => $decode($price_group['price_net'] ?? ''),
             'tax' => $price_group['tax'] ?? null,
             'volume_discounts' => $volume_discounts
