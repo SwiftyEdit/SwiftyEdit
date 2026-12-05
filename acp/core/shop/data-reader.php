@@ -484,17 +484,17 @@ if($_REQUEST['action'] == 'list_filters') {
 
         // the frontend builds the filter urls from the slugs - add missing ones
         if($group['filter_slug'] == '') {
-            $db_content->update("se_filter", ["filter_slug" => se_generate_slug($group['filter_title'])], ["filter_id" => $group['filter_id']]);
+            $db_content->update("se_filter", ["filter_slug" => se_generate_slug(se_db_text('se_filter', $group['filter_title']))], ["filter_id" => $group['filter_id']]);
         }
 
         $values = [];
         foreach(se_get_product_filter_values($group['filter_id']) as $item) {
             if($item['filter_slug'] == '') {
-                $db_content->update("se_filter", ["filter_slug" => se_generate_slug($item['filter_title'])], ["filter_id" => $item['filter_id']]);
+                $db_content->update("se_filter", ["filter_slug" => se_generate_slug(se_db_text('se_filter', $item['filter_title']))], ["filter_id" => $item['filter_id']]);
             }
             $values[] = [
                 'id' => (int) $item['filter_id'],
-                'title' => $decode($item['filter_title']),
+                'title' => se_db_text('se_filter', $item['filter_title']),
                 'priority' => $item['filter_priority']
             ];
         }
@@ -502,7 +502,7 @@ if($_REQUEST['action'] == 'list_filters') {
         $group_categories = explode(",", (string) $group['filter_categories']);
         $groups[] = [
             'id' => (int) $group['filter_id'],
-            'title' => $decode($group['filter_title']),
+            'title' => se_db_text('se_filter', $group['filter_title']),
             'priority' => $group['filter_priority'],
             'lang' => $group['filter_lang'],
             'lang_flag' => return_language_flag_src($group['filter_lang']),

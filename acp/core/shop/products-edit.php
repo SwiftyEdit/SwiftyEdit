@@ -281,13 +281,13 @@ foreach(se_get_product_filter_groups('all') as $group) {
         $nbr_checked += $checked ? 1 : 0;
         $items[] = [
             'id' => $filter_item['filter_id'],
-            'title' => $decode($filter_item['filter_title']),
+            'title' => se_db_text('se_filter', $filter_item['filter_title']),
             'checked' => $checked
         ];
     }
 
     $filter_groups[] = [
-        'title' => $decode($group['filter_title']),
+        'title' => se_db_text('se_filter', $group['filter_title']),
         'flag' => return_language_flag_src($group['filter_lang']),
         'categories' => $filter_cats,
         // "all" belongs to every category; a group without any category is not shown

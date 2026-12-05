@@ -52,14 +52,15 @@ if(!$is_new && $id !== null) {
 }
 
 /*
- * the form helpers print the values as they are: the title is stored
- * html-encoded (se_return_clean_value) and is passed unchanged,
+ * the form helpers print the values as they are: the title is raw text
+ * (html-encoded before se_filter is converted, se_db_text) and is escaped,
  * the description is stored as html and is escaped for the textarea
  */
+$filter_title = se_db_text('se_filter', $filter_data['filter_title'] ?? '');
 $inputs = [
     'title' => se_print_form_input([
         "input_name" => "filter_title",
-        "input_value" => $filter_data['filter_title'] ?? '',
+        "input_value" => se_esc($filter_title),
         "label" => $lang['label_title'],
         "type" => "text"
     ]),
@@ -110,7 +111,7 @@ if($form == 'group') {
     echo $twig->render('shop/filter-group-form.twig', [
         // header card above the form (components/edit-header.twig)
         'header' => [
-            'title' => html_entity_decode((string) ($filter_data['filter_title'] ?? ''), ENT_QUOTES, 'UTF-8'),
+            'title' => $filter_title,
             'language' => (string) ($filter_data['filter_lang'] ?? '')
         ],
         'group_id' => isset($filter_data['filter_id']) ? (int) $filter_data['filter_id'] : null,
@@ -130,9 +131,11 @@ if($form == 'value') {
     $group_options = [];
     $parent_title = '';
     foreach(se_get_product_filter_groups('all') as $group) {
-        $group_options['#'.$group['filter_id'].' | '.$group['filter_title']] = $group['filter_id'];
+        // the option labels are printed as they are
+        $group_title = se_db_text('se_filter', $group['filter_title']);
+        $group_options['#'.$group['filter_id'].' | '.se_esc($group_title)] = $group['filter_id'];
         if($group['filter_id'] == $parent_id) {
-            $parent_title = html_entity_decode((string) $group['filter_title'], ENT_QUOTES, 'UTF-8');
+            $parent_title = $group_title;
         }
     }
 
@@ -153,7 +156,7 @@ if($form == 'value') {
     echo $twig->render('shop/filter-value-form.twig', [
         // header card above the form (components/edit-header.twig), the group as badge
         'header' => [
-            'title' => html_entity_decode((string) ($filter_data['filter_title'] ?? ''), ENT_QUOTES, 'UTF-8'),
+            'title' => $filter_title,
             'group' => $parent_title
         ],
         'value_id' => isset($filter_data['filter_id']) ? (int) $filter_data['filter_id'] : null,

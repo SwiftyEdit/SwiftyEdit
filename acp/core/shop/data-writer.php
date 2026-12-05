@@ -501,11 +501,47 @@ if(isset($_POST['delete_option']) && is_numeric($_POST['delete_option'])) {
     exit;
 }
 
+/**
+ * title of a filter group or value from the form - raw text once se_filter
+ * is converted, html-encoded before (TODO §18, raw data storage)
+ *
+ * @return string
+ */
+$filter_title_from_post = static function(): string {
+    if(se_db_is_raw('se_filter')) {
+        return se_clean_text($_POST['filter_title'] ?? '');
+    }
+    return (string) se_return_clean_value($_POST['filter_title'] ?? '');
+};
+
+/**
+ * slug of a filter group or value - the frontend builds the filter urls from it.
+ * An existing entry keeps its slug while the title stays the same, so the urls
+ * don't change (entries from before raw data storage have a slug made from the
+ * encoded title).
+ *
+ * @param int|null $id null for new entries
+ * @param string $filter_title as it is stored
+ * @return string
+ */
+$filter_slug_for = static function(?int $id, string $filter_title) use ($db_content): string {
+    $plain_title = se_db_text('se_filter', $filter_title);
+    if($id !== null) {
+        $current = $db_content->get("se_filter", ["filter_title", "filter_slug"], ["filter_id" => $id]);
+        if(is_array($current) && (string) $current['filter_slug'] !== ''
+            && trim(se_db_text('se_filter', $current['filter_title'])) === trim($plain_title)) {
+            return (string) $current['filter_slug'];
+        }
+    }
+    return se_generate_slug($plain_title);
+};
+
 // save filter group
 // groups: filter_type 1 and no filter_parent_id (the frontend loads the groups by that)
 if(isset($_POST['save_filter_group'])) {
 
-    $filter_title = se_return_clean_value($_POST['filter_title'] ?? '');
+    $filter_title = $filter_title_from_post();
+    $id = is_numeric($_POST['save_filter_group']) ? (int) $_POST['save_filter_group'] : null;
 
     // "all" and/or category hashes
     $filter_cats = array_map(static fn($cat) => preg_replace('/[^a-z0-9]/i', '', (string) $cat), (array) ($_POST['filter_cats'] ?? []));
@@ -515,15 +551,13 @@ if(isset($_POST['save_filter_group'])) {
         "filter_input_type" => (int) ($_POST['filter_input_type'] ?? 1),
         "filter_priority" => (int) ($_POST['filter_priority'] ?? 0),
         "filter_title" => $filter_title,
-        // the frontend builds the filter urls from the slug
-        "filter_slug" => se_generate_slug($filter_title),
+        "filter_slug" => $filter_slug_for($id, $filter_title),
         "filter_description" => se_purify_html($_POST['filter_description'] ?? ''),
         "filter_lang" => se_sanitize_lang_input($_POST['filter_lang'] ?? ''),
         "filter_categories" => implode(",", array_filter($filter_cats))
     ];
 
-    if(is_numeric($_POST['save_filter_group'])) {
-        $id = (int) $_POST['save_filter_group'];
+    if($id !== null) {
         $data = $db_content->update("se_filter", $insert_data, [
             "filter_id" => $id
         ]);
@@ -554,19 +588,20 @@ if(isset($_POST['save_filter_value'])) {
         $filter_hash = uniqid();
     }
 
+    $filter_title = $filter_title_from_post();
+    $id = is_numeric($_POST['save_filter_value']) ? (int) $_POST['save_filter_value'] : null;
+
     $insert_data = [
         "filter_type" => 2,
         "filter_priority" => (int) ($_POST['filter_priority'] ?? 0),
-        "filter_title" => se_return_clean_value($_POST['filter_title'] ?? ''),
-        // the frontend builds the filter urls from the slug
-        "filter_slug" => se_generate_slug($_POST['filter_title'] ?? ''),
+        "filter_title" => $filter_title,
+        "filter_slug" => $filter_slug_for($id, $filter_title),
         "filter_description" => se_purify_html($_POST['filter_description'] ?? ''),
         "filter_parent_id" => (int) ($_POST['filter_parent_id'] ?? 0),
         "filter_hash" => $filter_hash
     ];
 
-    if(is_numeric($_POST['save_filter_value'])) {
-        $id = (int) $_POST['save_filter_value'];
+    if($id !== null) {
         $data = $db_content->update("se_filter", $insert_data, [
             "filter_id" => $id
         ]);

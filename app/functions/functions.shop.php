@@ -2513,7 +2513,20 @@ function se_get_product_filter_values($pid): mixed {
 }
 
 /**
+ * title of a filter group or value for the themes: html-encoded like it was
+ * stored before raw data storage (se_return_clean_value), so themes get the
+ * same string as before. Transitional, remove in V3 (TODO §18).
+ *
+ * @param mixed $title as stored in se_filter
+ * @return string
+ */
+function se_filter_title_for_theme(mixed $title): string {
+    return htmlentities(se_db_text('se_filter', $title), ENT_QUOTES, 'UTF-8');
+}
+
+/**
  * get products filter
+ * the titles are html-encoded for the themes, the descriptions are html
  * @param string $lang
  * @return array
  */
@@ -2541,7 +2554,7 @@ function se_get_product_filter($lang = 'de') {
             $filter_items[] = [
                 'id' => $item['filter_id'],
                 'hash' => $item['filter_hash'],
-                'title' => $item['filter_title'],
+                'title' => se_filter_title_for_theme($item['filter_title']),
                 'slug' => $item['filter_slug'],
                 'description' => $item['filter_description'],
                 'class' => '', // Will be set later if needed
@@ -2550,7 +2563,7 @@ function se_get_product_filter($lang = 'de') {
         }
 
         $result[] = [
-            'title' => $filter_group['filter_title'],
+            'title' => se_filter_title_for_theme($filter_group['filter_title']),
             'slug' => $filter_group['filter_slug'],
             'id' => $filter_group['filter_id'],
             'input_type' => $filter_group['filter_input_type'],

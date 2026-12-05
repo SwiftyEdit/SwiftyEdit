@@ -11,15 +11,23 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 ## 2.5.0 - 2026-12-04 (Build 26-0244)
 
 - Raw data storage: categories (name, title, description, keywords), tags
-  (name) and labels (title, description) store their texts as typed, no
+  (name), labels (title, description) and product filters (title) store
+  their texts as typed, no
   longer html-encoded. Escaping happens on output. The update converts the
   existing data once and saves a copy of the tables as JSON in
   `data/backups/` first. Characters like `<`, `>`, quotes and `&` are kept as
-  typed instead of being removed or encoded, category teaser and text stay
-  HTML as before
-- Themes get categories and tag names in the same html-encoded form as
-  before, no changes needed. Add-ons that read `se_categories`, `se_tags` or
-  `se_labels` directly get raw text now and must escape it on output
+  typed instead of being removed or encoded, category teaser and text and
+  filter descriptions stay HTML as before
+- Themes get categories, tag names and filter titles in the same
+  html-encoded form as before, no changes needed. Add-ons that read
+  `se_categories`, `se_tags`, `se_labels` or `se_filter` directly get raw
+  text now and must escape it on output
+- Product filters: a group or value keeps its URL slug as long as its title
+  isn't changed. New slugs of filter groups are made from the plain title
+  (`groesse` instead of `gr-ouml-szlig-e`)
+- Product filters: new slugs keep uppercase umlauts (`Öko` became `ko`, now
+  `oeko`) and accents (`cafe` instead of `caf-e` on some systems), titles with
+  emoji no longer get the slug `unknown` (`se_generate_slug()`)
 - Tags: the URLs of existing tags stay the same. A tag typed again with the
   same name (any case) is recognized even if its URL was made from the old
   encoded name, renaming a tag only in case keeps its URL

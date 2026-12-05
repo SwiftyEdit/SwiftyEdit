@@ -66,11 +66,6 @@ parameters:
 			count: 1
 			path: app/functions/functions.sanitizer.php
 
-		-
-			message: '#^Strict comparison using \=\=\= between non\-empty\-string and false will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/functions/functions.sanitizer.php
 
 		-
 			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'

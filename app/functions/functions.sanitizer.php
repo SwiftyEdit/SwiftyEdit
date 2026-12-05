@@ -683,15 +683,17 @@ function se_is_bot(): bool {
 
 /**
  * generate a slug from string,
- * for example, from a product title
+ * for example, from the title of a product filter
  *
- * @param string $title
+ * @param string $title plain text, not html-encoded
  * @param string $fallback
  * @return string
  */
 function se_generate_slug(string $title, string $fallback = 'unknown'): string
 {
-    $slug = strtolower(trim($title));
+    // mb_strtolower: strtolower() leaves Ä, Ö, Ü as they are, they would not be
+    // replaced below and then removed as "not a-z" (Öko -> ko)
+    $slug = mb_strtolower(trim($title), 'UTF-8');
 
     // Replace German umlauts and ß
     $slug = str_replace(
@@ -700,20 +702,27 @@ function se_generate_slug(string $title, string $fallback = 'unknown'): string
         $slug
     );
 
-    // Transliterate (fallback for other chars)
-    $slug = iconv('UTF-8', 'ASCII//TRANSLIT', $slug);
+    // Characters without an ASCII form (e.g. emoji, non-latin scripts) would make
+    // iconv fail for the whole string (-> fallback), they become separators first
+    $slug = preg_replace('/[^\p{Latin}\p{N}]+/u', ' ', $slug) ?? $slug; // null: invalid UTF-8
+
+    // Transliterate other accents (café -> cafe) - iconv may add marks like ' or ?
+    // on some systems (caf'e). The title's own punctuation is a blank already,
+    // so these marks come from iconv and are removed, not turned into dashes
+    $transliterated = iconv('UTF-8', 'ASCII//TRANSLIT', $slug);
+    if ($transliterated !== false) {
+        $slug = strtolower(str_replace(["'", '"', '`', '^', '~', '?'], '', $transliterated));
+    }
 
     // Replace everything that's not a-z or 0-9 with "-"
-    $slug = preg_replace('/[^a-z0-9]+/', '-', $slug);
-
-    // Collapse multiple dashes
-    $slug = preg_replace('/-+/', '-', $slug);
+    // (this also collapses multiple dashes)
+    $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
 
     // Trim dashes
     $slug = trim($slug, '-');
 
     // Fallback if empty
-    if ($slug === '' || $slug === false) {
+    if ($slug === '') {
         $slug = $fallback;
     }
 
