@@ -276,6 +276,28 @@ function se_category_for_theme(array $category): array {
 
 
 /**
+ * a row of se_comments in the stored format from before raw data storage:
+ * themes got name, mail and text of comments html-encoded, the line breaks
+ * of the text with <br /> (nl2br). Votes and guest list confirmations, rows
+ * of an unconverted table are returned unchanged. Transitional, remove in V3.
+ *
+ * @param array $comment
+ * @return array
+ */
+function se_comment_legacy_row(array $comment): array {
+	if(!in_array($comment['comment_type'] ?? '', ['p', 'b', 'c'], true) || !se_db_is_raw('se_comments')) {
+		return $comment;
+	}
+	$comment = se_db_legacy_row('se_comments', $comment, [
+		'comment_author' => 'chars', 'comment_author_mail' => 'chars'
+	]);
+	if(isset($comment['comment_text']) && is_string($comment['comment_text'])) {
+		$comment['comment_text'] = nl2br(htmlspecialchars($comment['comment_text'], ENT_QUOTES, 'UTF-8'));
+	}
+	return $comment;
+}
+
+/**
  * get all comments
  * $filter = array()
  * $filter['type'] -> p|b|c
@@ -340,7 +362,8 @@ function se_get_comments($start,$limit,$filter) {
 		
 	}
 	
-	return $comments;
+	// themes get the stored format from before raw data storage
+	return array_map('se_comment_legacy_row', $comments);
 }
 
 /**
@@ -357,7 +380,8 @@ function se_get_comment($comment_id) {
 		return null;
 	}
 
-	return $db_content->get("se_comments", "*", ["comment_id" => $comment_id]);
+	$comment = $db_content->get("se_comments", "*", ["comment_id" => $comment_id]);
+	return is_array($comment) ? se_comment_legacy_row($comment) : null;
 }
 
 /**
@@ -553,12 +577,22 @@ function se_write_comment($data) {
 
 	if($data['input_name'] != '' && $data['input_mail'] != '' && $data['input_comment'] != '') {
 	
+		// raw text once se_comments is converted (the field types clean the
+		// values on write, see install/contents/se_comments.php), html-encoded before
+		$raw = se_db_is_raw('se_comments');
+
 		// only the text fields - the ids below are read from $data and cast to int
-		[
-			'input_name' => $input_name,
-			'input_mail' => $input_mail,
-			'input_comment' => $input_comment
-		] = se_sanitize_fields(['input_name', 'input_mail', 'input_comment'], $data);
+		if($raw) {
+			$input_name = se_clean_text($data['input_name']);
+			$input_mail = trim((string) $data['input_mail']);
+			$input_comment = se_clean_text($data['input_comment'], true);
+		} else {
+			[
+				'input_name' => $input_name,
+				'input_mail' => $input_mail,
+				'input_comment' => $input_comment
+			] = se_sanitize_fields(['input_name', 'input_mail', 'input_comment'], $data);
+		}
 
 		$relation_id = null;
 		$parent_id = null;
@@ -580,16 +614,23 @@ function se_write_comment($data) {
 		$type = $target['type'];
 		$relation_id = $target['relation_id'];
 
-		if(strlen($input_name) > 30) {
-			$input_name = substr($input_name, 0,30);
-		}
-		
-		if(strlen($input_mail) > 50) {
-			$input_mail = substr($input_mail, 0,50);
-		}
-			
-		if(strlen($input_comment) > 500) {
-			$input_comment = substr($input_comment, 0,500);
+		if($raw) {
+			// characters, not bytes - a cut can't split an umlaut anymore
+			$input_name = mb_substr($input_name, 0, 30);
+			$input_mail = mb_substr($input_mail, 0, 50);
+			$input_comment = mb_substr($input_comment, 0, 500);
+		} else {
+			if(strlen($input_name) > 30) {
+				$input_name = substr($input_name, 0,30);
+			}
+
+			if(strlen($input_mail) > 50) {
+				$input_mail = substr($input_mail, 0,50);
+			}
+
+			if(strlen($input_comment) > 500) {
+				$input_comment = substr($input_comment, 0,500);
+			}
 		}
 		
 		// an answer must belong to the same page, post or product as its comment
@@ -608,7 +649,10 @@ function se_write_comment($data) {
 		}
 		
 		
-		$input_comment = nl2br($input_comment);
+		// the line breaks stay \n in raw text, se_comment_legacy_row() adds the <br />
+		if(!$raw) {
+			$input_comment = nl2br($input_comment);
+		}
 		
 		
 		$db_content->insert("se_comments", [

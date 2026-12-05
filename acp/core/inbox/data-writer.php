@@ -44,8 +44,11 @@ if(isset($_POST['rmkey_comments'])) {
     exit;
 }
 
-// update comment, stored like the frontend stores comments (sanitizeUserInputs)
+// update comment, stored like the frontend stores comments: raw text once
+// se_comments is converted (field types), sanitizeUserInputs() before
 if(isset($_POST['update_comment'])) {
+
+    $raw = se_db_is_raw('se_comments');
 
     $comment_mail = trim((string) ($_POST['comment_author_mail'] ?? ''));
     if($comment_mail != '' && !filter_var($comment_mail, FILTER_VALIDATE_EMAIL)) {
@@ -54,9 +57,9 @@ if(isset($_POST['update_comment'])) {
     }
 
     $db_content->update("se_comments", [
-        "comment_author" => sanitizeUserInputs((string) ($_POST['comment_author'] ?? '')),
-        "comment_author_mail" => sanitizeUserInputs($comment_mail),
-        "comment_text" => sanitizeUserInputs((string) ($_POST['comment_text'] ?? '')),
+        "comment_author" => $raw ? (string) ($_POST['comment_author'] ?? '') : sanitizeUserInputs((string) ($_POST['comment_author'] ?? '')),
+        "comment_author_mail" => $raw ? $comment_mail : sanitizeUserInputs($comment_mail),
+        "comment_text" => $raw ? (string) ($_POST['comment_text'] ?? '') : sanitizeUserInputs((string) ($_POST['comment_text'] ?? '')),
         "comment_lastedit" => time(),
         "comment_lastedit_from" => $_SESSION['user_nick']
     ], [
