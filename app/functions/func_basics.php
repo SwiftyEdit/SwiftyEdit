@@ -134,6 +134,10 @@ function se_get_images_data($image,$parameters=NULL) {
 			"media_lang" => "$languagePack"
 			]
 	]);
+	// themes get the stored format from before raw data storage
+	if(is_array($imageData)) {
+		$imageData = se_media_legacy_row($imageData);
+	}
 	
 	if($data == 'array') {
 		return $imageData;
@@ -175,6 +179,10 @@ function se_get_files_data($file,$parameters=NULL) {
 			    "media_lang" => "$languagePack"
 			]
 	]);
+	// themes get the stored format from before raw data storage
+	if(is_array($fileData)) {
+		$fileData = se_media_legacy_row($fileData);
+	}
 
     $form_action = $swifty_slug;
     $form_action = str_replace('//','/',$form_action);

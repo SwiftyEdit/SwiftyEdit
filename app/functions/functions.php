@@ -146,6 +146,22 @@ function se_get_legal_pages(): array
 }
 
 /**
+ * a row of se_media in the stored format from before raw data storage:
+ * themes got the fields of the media form (title, alt text, caption, ...)
+ * with htmlentities. Rows of an unconverted table are returned unchanged.
+ * Transitional, remove in V3.
+ *
+ * @param array $media
+ * @return array
+ */
+function se_media_legacy_row(array $media): array {
+    return se_db_legacy_row('se_media', $media, array_fill_keys([
+        'media_title', 'media_keywords', 'media_url', 'media_alt', 'media_text',
+        'media_credit', 'media_license', 'media_version', 'media_notes'
+    ], 'entities'));
+}
+
+/**
  * get data from se_media
  * by filename
  *
@@ -162,7 +178,8 @@ function se_get_media_data($filename,$lang=NULL) {
         ]
     ]);
 
-    return $media_data;
+    // themes get the stored format from before raw data storage
+    return is_array($media_data) ? se_media_legacy_row($media_data) : $media_data;
 }
 
 
@@ -180,7 +197,7 @@ function se_get_media_data_by_id($id): bool|array
         "media_id" => $id
     ]);
 
-    return $media_data;
+    return is_array($media_data) ? se_media_legacy_row($media_data) : $media_data;
 }
 
 

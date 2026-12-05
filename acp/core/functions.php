@@ -851,16 +851,22 @@ function se_write_media_data($data) {
         $lastedit = $data['lastedit'];
     }
 	
-	$title = se_return_clean_value($data['title']);
-	$notes = se_return_clean_value($data['notes']);
-	$keywords = se_return_clean_value($data['keywords']);
-    $url = se_return_clean_value($data['url']);
-	$text = se_return_clean_value($data['text']);
-	$alt = se_return_clean_value($data['alt']);
+	// raw text once se_media is converted (the field types clean the values
+	// on write, see install/contents/se_media.php), html-encoded before
+	$clean = se_db_is_raw('se_media')
+		? static fn($value): string => is_scalar($value) ? (string) $value : ''
+		: static fn($value) => se_return_clean_value($value);
+
+	$title = $clean($data['title']);
+	$notes = $clean($data['notes']);
+	$keywords = $clean($data['keywords']);
+    $url = $clean($data['url']);
+	$text = $clean($data['text']);
+	$alt = $clean($data['alt']);
 	$priority = (int) $data['priority'];
-	$credit = se_return_clean_value($data['credit']);
-	$license = se_return_clean_value($data['license']);
-	$version = se_return_clean_value($data['version']);
+	$credit = $clean($data['credit']);
+	$license = $clean($data['license']);
+	$version = $clean($data['version']);
     $filesize = (int) $data['filesize'];
 	
 	/* labels */

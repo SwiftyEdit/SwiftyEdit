@@ -108,6 +108,10 @@ if ($_REQUEST['widget'] == 'img-select') {
     // every keyword has to match one of the fields
     $filter_by_str = [];
     foreach (array_values(array_filter(explode(" ", $match_str))) as $i => $f) {
+        // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
+        if (se_db_is_raw('se_media')) {
+            $f = htmlspecialchars_decode($f, ENT_QUOTES);
+        }
         $filter_by_str["OR #search$i"] = [
             "media_file[~]" => "%$f%",
             "media_title[~]" => "%$f%",
@@ -149,8 +153,8 @@ if ($_REQUEST['widget'] == 'img-select') {
         $image_src = se_filter_filepath($image['media_file']);
         $image['image_src'] = str_replace("../", "/", $image_src);
 
-        // stored html-encoded, Twig escapes on output
-        $image['image_title'] = $decode($image['media_title']);
+        // raw text once se_media is converted, html-encoded before - Twig escapes on output
+        $image['image_title'] = se_db_text('se_media', $image['media_title']);
         $image['image_upload_time'] = se_format_datetime($image['media_upload_time']);
 
         // the thumbnail as preview, stored as "../images_tmb/..." - the file is in public/assets/

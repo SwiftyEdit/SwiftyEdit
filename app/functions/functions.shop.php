@@ -2824,6 +2824,7 @@ function se_shop_label_image(?string $path): ?array {
     return [
         'src' => $path,
         'file' => $file,
-        'alt' => $alt
+        // themes get the stored format from before raw data storage
+        'alt' => se_media_legacy_row(['media_alt' => $alt])['media_alt']
     ];
 }
