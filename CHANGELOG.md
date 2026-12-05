@@ -12,20 +12,29 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
 - Raw data storage: categories (name, title, description, keywords), tags
   (name), labels (title, description), product filters (title), blog posts
-  and events (all text fields) store their texts as typed, no longer
-  html-encoded. Escaping happens on output. The update converts the
+  and events (all text fields), snippets (title, keywords, label, classes,
+  link fields) and the titles of product features and options store their
+  texts as typed, no longer html-encoded. Escaping happens on output. The update converts the
   existing data once and saves a copy of the tables as JSON in
   `data/backups/` first. Characters like `<`, `>`, quotes and `&` are kept as
   typed instead of being removed or encoded, category teaser and text and
   filter descriptions stay HTML as before. Teaser, text and price note of
   posts and events are stored as the HTML of the editor (before: html-encoded
-  HTML); like before, they are not cleaned with HTMLPurifier
-- Themes get categories, tag names, filter titles, posts and events in the
-  same html-encoded form as before, no changes needed. `se_get_post_data()`,
-  `se_get_event_data()`, `se_get_post_entries()` and `se_get_event_entries()`
-  also still return the encoded form. Add-ons that read `se_categories`,
-  `se_tags`, `se_labels`, `se_filter`, `se_posts` or `se_events` directly get
-  raw text now and must escape it on output
+  HTML); like before, they are not cleaned with HTMLPurifier. The update
+  empties the snippet cache (`data/cache/snippets/`), it is filled again when
+  a snippet is saved or the cache is rebuilt in the dashboard
+- Themes get categories, tag names, filter titles, posts, events, snippets,
+  features and options in the same html-encoded form as before, no changes
+  needed. `se_get_post_data()`, `se_get_event_data()`,
+  `se_get_post_entries()`, `se_get_event_entries()`, `se_get_snippet()`,
+  `se_get_posts_features()`, `se_get_posts_options()` and
+  `se_get_shortcodes()` also still return the encoded form. Add-ons that read
+  `se_categories`, `se_tags`, `se_labels`, `se_filter`, `se_posts`,
+  `se_events` or `se_snippets` directly get raw text now and must escape it
+  on output
+- Snippets: the cache file of a snippet holds the row as it was stored
+  (before: the form values, a link like `javascript:…` that the database
+  rejects was still in the cache)
 - Posts and events: the search (frontend, live search, ACP) finds texts with
   `&`, `<`, `>` or quotes again
 - Link posts: the redirect to the link and to external downloads used the

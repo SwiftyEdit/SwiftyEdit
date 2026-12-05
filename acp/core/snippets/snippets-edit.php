@@ -47,13 +47,13 @@ if(is_int($get_id)) {
 }
 
 /*
- * the form helpers print the values as they are: the text fields are stored
- * html-encoded (sanitizeUserInputs) and are passed unchanged, the content is
+ * the form helpers print the values as they are: the text fields are escaped
+ * (raw once the table is converted, html-encoded before), the content is
  * stored as entered (html) and is escaped for the textarea
  */
 $text_input = static fn(string $name, string $label) => se_print_form_input([
     "input_name" => $name,
-    "input_value" => $snippet[$name] ?? '',
+    "input_value" => se_esc(se_db_text('se_snippets', $snippet[$name] ?? '')),
     "label" => $label,
     "type" => "text"
 ]);
@@ -130,7 +130,7 @@ foreach(get_all_templates() as $theme) {
 }
 
 // header card above the form (components/edit-header.twig) - title falls back to the name
-$decode = static fn($value): string => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
+$decode = static fn($value): string => se_db_text('se_snippets', $value);
 $header = [
     'mode' => ($snippet_id !== null) ? 'edit' : (isset($_POST['duplicate_id']) ? 'duplicate' : 'new'),
     'title' => $decode(($snippet['snippet_title'] ?? '') ?: ($snippet['snippet_name'] ?? '')),

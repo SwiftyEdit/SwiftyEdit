@@ -417,7 +417,7 @@ $snippets_delivery_time = $db_content->select("se_snippets", "*", [
 foreach($snippets_delivery_time as $snippet) {
     $delivery_time_options[] = [
         'value' => $snippet['snippet_id'],
-        'label' => $decode($snippet['snippet_title']),
+        'label' => se_db_text('se_snippets', $snippet['snippet_title']),
         'selected' => ($snippet['snippet_id'] == ($product_data['product_delivery_time'] ?? ''))
     ];
 }
@@ -433,7 +433,7 @@ $snippet_options = static function(string $name_pattern, $selected) use ($db_con
     foreach($snippets as $snippet) {
         $options[] = [
             'value' => $decode($snippet['snippet_name']),
-            'label' => $decode($snippet['snippet_name'].' - '.$snippet['snippet_title']),
+            'label' => $decode($snippet['snippet_name']).' - '.se_db_text('se_snippets', $snippet['snippet_title']),
             'selected' => ($snippet['snippet_name'] == $selected)
         ];
     }

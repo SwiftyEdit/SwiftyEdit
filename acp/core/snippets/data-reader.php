@@ -12,8 +12,16 @@
 
 $writer_uri = '/admin-xhr/snippets/write/';
 
-// most text fields are stored html-encoded (snippets data-writer), Twig escapes on output
+// the search strings in the session are html-encoded (sanitizeUserInputs, see data-writer),
+// Twig escapes on output
 $decode = static fn($value) => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
+
+// the text fields of a converted table are raw, before that they were stored html-encoded
+$db_text = static fn($value): string => se_db_text('se_snippets', $value);
+
+// a search string as it is compared with the stored text
+$raw = se_db_is_raw('se_snippets');
+$search_term = static fn(string $term): string => $raw ? htmlspecialchars_decode($term, ENT_QUOTES) : $term;
 
 // show list of keywords (search)
 if($_REQUEST['action'] == 'list_active_searches') {
@@ -53,6 +61,7 @@ if($_REQUEST['action'] == 'list_snippets') {
         $this_filter = explode(" ",$match_str);
         foreach($this_filter as $f) {
             if($f == "") { continue; }
+            $f = $search_term($f);
             $filter_by_str = [
                 "OR" => [
                     "snippet_title[~]" => "%$f%",
@@ -69,6 +78,7 @@ if($_REQUEST['action'] == 'list_snippets') {
         $this_filter = explode(" ",$keyword_str);
         foreach($this_filter as $f) {
             if($f == "") { continue; }
+            $f = $search_term($f);
             $filter_by_keyword = [
                     "snippet_keywords[~]" => "%$f%"
             ];
@@ -120,20 +130,20 @@ if($_REQUEST['action'] == 'list_snippets') {
         $snippets[] = [
             'id' => (int) $snippet['snippet_id'],
             'name' => $snippet['snippet_name'],
-            'title' => $decode($snippet['snippet_title']),
+            'title' => $db_text($snippet['snippet_title']),
             'content' => $content,
             'content_trimmed' => $content_trimmed,
             'lang' => $snippet['snippet_lang'],
             'lang_flag' => return_language_flag_src($snippet['snippet_lang']),
             'lastedit' => se_format_datetime($snippet['snippet_lastedit']),
-            'classes' => array_values(array_filter(explode(' ', $decode($snippet['snippet_classes'])))),
+            'classes' => array_values(array_filter(explode(' ', $db_text($snippet['snippet_classes'])))),
             'labels' => $labels,
             'images' => $images,
             'link' => [
-                'url' => $decode($snippet['snippet_permalink']),
-                'title' => $decode($snippet['snippet_permalink_title']),
-                'name' => $decode($snippet['snippet_permalink_name']),
-                'classes' => $decode($snippet['snippet_permalink_classes'])
+                'url' => $db_text($snippet['snippet_permalink']),
+                'title' => $db_text($snippet['snippet_permalink_title']),
+                'name' => $db_text($snippet['snippet_permalink_name']),
+                'classes' => $db_text($snippet['snippet_permalink_classes'])
             ]
         ];
     }
@@ -152,10 +162,12 @@ if($_REQUEST['action'] == 'list_keywords') {
     $keywords = [];
     foreach(se_get_snippet_keywords() as $keyword => $count) {
         $keyword = trim($keyword);
+        // the filter holds the keyword the way the writer stored it in the session
+        $keyword_in_filter = $raw ? (string) sanitizeUserInputs($keyword) : $keyword;
         $keywords[] = [
-            'name' => $decode($keyword),
+            'name' => $db_text($keyword),
             'count' => $count,
-            'active' => ($keyword_filter != '' && str_contains($keyword_filter, $keyword))
+            'active' => ($keyword_filter != '' && str_contains($keyword_filter, $keyword_in_filter))
         ];
     }
     echo $twig->render('snippets/keywords.twig', [

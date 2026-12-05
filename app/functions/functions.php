@@ -1103,6 +1103,9 @@ function se_get_snippet($name, $lang, $type) {
 /**
  * Retrieves snippet data from cache or database.
  *
+ * The text fields come in the stored format from before raw data storage
+ * (see se_snippet_legacy_row()), from the cache as well as from the database.
+ *
  * @param string $name The snippet name
  * @param string|null $lang The language (optional)
  * @return array|false The snippet data or false if not found
@@ -1120,7 +1123,7 @@ function se_get_snippet_data($name, $lang = null) {
         if ($content !== false) {
             $data = json_decode($content, true);
             if (json_last_error() === JSON_ERROR_NONE) {
-                return $data;
+                return is_array($data) ? se_snippet_legacy_row($data) : $data;
             }
         }
     }
@@ -1132,7 +1135,8 @@ function se_get_snippet_data($name, $lang = null) {
     }
 
     try {
-        return $db_content->get("se_snippets", "*", $conditions);
+        $data = $db_content->get("se_snippets", "*", $conditions);
+        return is_array($data) ? se_snippet_legacy_row($data) : $data;
     } catch (Exception $e) {
         error_log("Error fetching snippet: " . $e->getMessage());
         return false;
@@ -1285,7 +1289,7 @@ function se_get_shortcodes($filter=NULL) {
 	$sql = "SELECT * FROM se_snippets $sql_filter";
 	$shortcodes = $db_content->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 
-	return $shortcodes;
+	return array_map('se_snippet_legacy_row', $shortcodes);
 }
 
 
@@ -1318,8 +1322,9 @@ function se_get_posts_features($mode=null) {
             ]
         ]);
     }
-	
-	return $features;
+
+	// titles in the stored format from before raw data storage
+	return array_map('se_snippet_legacy_row', $features ?: []);
 }
 
 /**
@@ -1351,8 +1356,8 @@ function se_get_posts_options($mode=null) {
         ]);
     }
 
-
-    return $features;
+    // titles in the stored format from before raw data storage
+    return array_map('se_snippet_legacy_row', $features ?: []);
 }
 
 

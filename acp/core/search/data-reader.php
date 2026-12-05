@@ -63,7 +63,8 @@ if (strlen($q) >= 2) {
     // snippets - list itself is unrestricted, same as snippets-list.php
     $snippets = $db_content->select("se_snippets", ["snippet_id", "snippet_title", "snippet_name"], [
         "OR" => [
-            "snippet_title[~]" => $like,
+            // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
+            "snippet_title[~]" => se_db_is_raw('se_snippets') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
             "snippet_name[~]" => $like,
         ],
         "LIMIT" => $limit
@@ -73,7 +74,7 @@ if (strlen($q) >= 2) {
         $items = [];
         foreach ($snippets as $snippet) {
             $items[] = [
-                'label' => $snippet['snippet_title'] !== '' ? $snippet['snippet_title'] : $snippet['snippet_name'],
+                'label' => $snippet['snippet_title'] !== '' ? se_esc(se_db_text('se_snippets', $snippet['snippet_title'])) : $snippet['snippet_name'],
                 'raw_label' => true,
                 // snippets-edit.php only reads the id from $_POST, there is no GET route
                 'form_action' => '/admin/snippets/edit/',

@@ -367,11 +367,20 @@ if(isset($_POST['rmkey_features'])) {
     exit;
 }
 
+// title of a feature or an option: a converted se_snippets stores the text as
+// typed (escaped on output), before that it was stored html-encoded
+$snippet_title_from_post = static function(string $field): string {
+    if(se_db_is_raw('se_snippets')) {
+        return se_clean_text($_POST[$field] ?? '');
+    }
+    return (string) se_return_clean_value($_POST[$field] ?? '');
+};
+
 // save features
 if(isset($_POST['save_feature'])) {
 
     $feature_data = [
-        "snippet_title" => se_return_clean_value($_POST['feature_title'] ?? ''),
+        "snippet_title" => $snippet_title_from_post('feature_title'),
         // html of the editor, shown in the product page
         "snippet_content" => se_purify_html($_POST['feature_text'] ?? ''),
         "snippet_priority" => (int) ($_POST['feature_priority'] ?? 0),
@@ -455,7 +464,7 @@ if(isset($_POST['save_option'])) {
     $insert_data = [
         "snippet_lastedit" =>  time(),
         "snippet_priority" => (int) ($_POST['option_priority'] ?? 0),
-        "snippet_title" =>  se_return_clean_value($_POST['option_title'] ?? ''),
+        "snippet_title" =>  $snippet_title_from_post('option_title'),
         "snippet_content" =>  json_encode($option_values, JSON_FORCE_OBJECT),
         "snippet_lang" =>  se_sanitize_lang_input($_POST['option_lang'] ?? ''),
         "snippet_type" => 'post_option'
