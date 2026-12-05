@@ -337,6 +337,10 @@ function se_sanitize_page_inputs($data) {
 
     global $se_settings, $db_content;
 
+    // a converted se_pages stores the texts as typed (escaped on output),
+    // before that they were stored with htmlentities (se_return_clean_value)
+    $raw = se_db_is_raw('se_pages');
+
     foreach($data as $key => $val) {
 
         // main content
@@ -350,8 +354,14 @@ function se_sanitize_page_inputs($data) {
             || $key == 'page_meta_keywords' || $key == 'page_meta_author'
             || $key == 'page_meta_description' || $key == 'page_modul'
             || $key == 'page_language' || $key == 'page_status' || $key == 'page_type_of_use'
-            || $key == 'page_funnel_uri' || $key == 'page_target' || $key == 'page_template_stylesheet'
+            || $key == 'page_target' || $key == 'page_template_stylesheet'
             || $key == 'page_canonical_url') {
+            $sanitized[$key] = $raw ? se_clean_text($val) : se_return_clean_value($val);
+        }
+
+        // funnel URIs: compared with the requested URL, not converted yet
+        // (like the permalinks below)
+        if($key == 'page_funnel_uri') {
             $sanitized[$key] = se_return_clean_value($val);
         }
 
@@ -390,7 +400,7 @@ function se_sanitize_page_inputs($data) {
                 $pt = $_POST['picker_0'];
                 $page_thumbnail = $pt[0];
             }
-            $sanitized['page_thumbnail'] = se_return_clean_value($page_thumbnail);
+            $sanitized['page_thumbnail'] = $raw ? se_clean_text($page_thumbnail) : se_return_clean_value($page_thumbnail);
         }
 
         // password
@@ -490,7 +500,8 @@ function se_sanitize_page_inputs($data) {
             if(is_array($val)) {
                 $theme_values = [];
                 foreach($val as $k => $v) {
-                    $theme_values[$k] = htmlentities(stripslashes($v), ENT_QUOTES);
+                    // raw: as entered (e.g. the HTML of a teaser editor)
+                    $theme_values[$k] = $raw ? (string) $v : htmlentities(stripslashes($v), ENT_QUOTES);
                 }
                 $sanitized['page_template_values'] = json_encode($theme_values,JSON_UNESCAPED_UNICODE);
             }

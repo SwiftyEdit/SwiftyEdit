@@ -99,7 +99,8 @@ if(isset($_POST['delete_page'])) {
     // the row from before the deletion, for the log and the page.deleted hook
     $deleted_page = $db_content->get("se_pages", "*", ["page_id" => $delete_id]);
     $deleted_page = is_array($deleted_page) ? $deleted_page : [];
-    $deleted_title = (string) ($deleted_page['page_title'] ?? '');
+    // the activity log decodes its labels
+    $deleted_title = se_esc(se_db_text('se_pages', $deleted_page['page_title'] ?? ''));
 
     $del_page = $db_content->delete("se_pages", [
         "page_id" => $delete_id
@@ -125,7 +126,8 @@ if(isset($_POST['delete_page'])) {
 
         se_do_backend_hook('page.deleted', [
             'page_id' => $delete_id,
-            'page'    => $deleted_page,
+            // hooks get the row in the format they know, see se_page_legacy_row()
+            'page'    => $deleted_page ? se_page_legacy_row($deleted_page) : [],
             'user_id' => $_SESSION['user_id'],
         ]);
 

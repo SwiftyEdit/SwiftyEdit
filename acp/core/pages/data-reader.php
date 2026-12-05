@@ -17,8 +17,13 @@
 
 $list_writer_uri = '/admin-xhr/pages/write/';
 
-// text fields are stored html-encoded (se_sanitize_page_inputs), Twig escapes on output
+// the search strings in the session and the URL fields are html-encoded, Twig escapes on output
 $decode = static fn($value) => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
+
+// the text fields of a converted table are raw, before that they were stored html-encoded
+$raw = se_db_is_raw('se_pages');
+// a search string from the session (sanitizeUserInputs) as it is compared with the stored text
+$search_term = static fn(string $term): string => $raw ? htmlspecialchars_decode($term, ENT_QUOTES) : $term;
 
 $action = $_REQUEST['action'] ?? '';
 
@@ -63,12 +68,14 @@ if($action == 'list_pages') {
     $search_columns = ['page_title', 'page_meta_description', 'page_meta_keywords', 'page_content', 'page_content_values', 'page_permalink'];
     $search = array_values(array_filter(explode(" ", $_SESSION['pages_text_filter'] ?? '')));
     foreach($search as $i => $keyword) {
+        $keyword = $search_term($keyword);
         $db_where["OR #search$i"] = array_fill_keys(array_map(static fn($column) => $column.'[~]', $search_columns), "%$keyword%");
     }
 
     // keywords of the sidebar: every selected keyword has to be part of the meta keywords
     $tags = array_values(array_filter(explode(",", $_SESSION['pages_keyword_filter'] ?? '')));
     foreach($tags as $i => $tag) {
+        $tag = $search_term($tag);
         $db_where["AND #tag$i"] = ["page_meta_keywords[~]" => "%$tag%"];
     }
 
@@ -188,10 +195,10 @@ if($action == 'list_keyword_btn') {
     foreach($get_keywords as $keyword => $count) {
         $keyword = trim((string) $keyword);
         $keywords[] = [
-            // the value is posted back and compared with the stored (encoded) keywords
-            'name' => $decode($keyword),
+            // the value is posted back, the writer keeps it sanitized in the session
+            'name' => se_db_text('se_pages', $keyword),
             'count' => $count,
-            'active' => in_array($keyword, $active_keywords)
+            'active' => in_array($raw ? (string) sanitizeUserInputs($keyword) : $keyword, $active_keywords)
         ];
     }
     echo $twig->render('components/list/keyword-buttons.twig', [
@@ -304,8 +311,8 @@ if(isset($_REQUEST['snapshots']) && is_numeric($_REQUEST['snapshots'])) {
         $snapshots[] = [
             'id' => (int) $snapshot['page_id'],
             'lastedit' => se_format_datetime($snapshot['page_lastedit']),
-            'title' => $decode($snapshot['page_title']),
-            'lastedit_from' => $decode($snapshot['page_lastedit_from'])
+            'title' => se_db_text('se_pages_cache', $snapshot['page_title']),
+            'lastedit_from' => se_db_text('se_pages_cache', $snapshot['page_lastedit_from'])
         ];
     }
     echo $twig->render('pages/snapshots.twig', ['snapshots' => $snapshots]);
@@ -338,8 +345,9 @@ function se_list_pages(?array $data, array $list = []): string {
         'draft' => $lang['status_draft']
     ];
 
-    // text fields are stored html-encoded (se_sanitize_page_inputs),
-    // decode them here because Twig escapes on output
+    // the text fields are raw once se_pages is converted, html-encoded before
+    // (se_sanitize_page_inputs); the URL fields are still encoded - Twig escapes on output
+    $text = static fn($value): string => se_db_text('se_pages', $value);
     $decode = static fn($value) => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
 
     $pages = [];
@@ -347,13 +355,13 @@ function se_list_pages(?array $data, array $list = []): string {
 
         $page_thumb_src = '/assets/themes/administration/images/swiftyedit-page-icon.png';
         if($page['page_thumbnail'] != '') {
-            $page_thumbs = explode('<->', html_entity_decode($page['page_thumbnail']));
+            $page_thumbs = explode('<->', $text($page['page_thumbnail']));
             if($page_thumbs[0] != '') {
                 $page_thumb_src = str_replace('../content/images/', '/images/', $page_thumbs[0]);
             }
         }
 
-        $description = $decode($page['page_meta_description']);
+        $description = $text($page['page_meta_description']);
         $description_truncated = false;
         if(mb_strlen($description) > 100) {
             $description = mb_substr($description, 0, 100);
@@ -387,8 +395,8 @@ function se_list_pages(?array $data, array $list = []): string {
             'indent' => (int) ($page['tree_depth'] ?? 0) * 10,
             'thumb_src' => $page_thumb_src,
             'is_portal' => $page['page_sort'] == 'portal',
-            'linkname' => $decode($page['page_linkname']),
-            'title' => $decode($page['page_title']),
+            'linkname' => $text($page['page_linkname']),
+            'title' => $text($page['page_title']),
             'has_password' => $page['page_psw'] != '',
             'description' => $description,
             'description_truncated' => $description_truncated,
@@ -398,7 +406,7 @@ function se_list_pages(?array $data, array $list = []): string {
             'lang_flag_src' => return_language_flag_src($page['page_language']),
             'template' => $page['page_template'],
             'labels' => $labels,
-            'modul' => $decode($page['page_modul']),
+            'modul' => $text($page['page_modul']),
             'lastedit' => se_format_datetime($page['page_lastedit']),
             'lastedit_from' => $page['page_lastedit_from'],
             'can_edit' => $can_edit

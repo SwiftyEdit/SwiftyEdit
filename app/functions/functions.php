@@ -140,8 +140,9 @@ function se_get_legal_pages(): array
 			"page_type_of_use" => ["imprint", "privacy_policy", "legal"]
 		]
 	]);
-	
-	return $pages;
+
+	// in the stored format from before raw data storage, see se_page_legacy_row()
+	return array_map('se_page_legacy_row', $pages ?: []);
 }
 
 /**

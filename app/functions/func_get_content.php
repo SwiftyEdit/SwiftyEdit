@@ -53,6 +53,10 @@ function se_get_content($page, $mode = 'p') {
 		$page_contents = [];
 	}
 
+	// handlers, themes and hooks get the text fields in the stored format from
+	// before raw data storage, see se_page_legacy_row()
+	$page_contents = se_page_legacy_row($page_contents);
+
 	// callers throughout the frontend compare this against known type_of_use
 	// values (e.g. 'display_product', '404') without checking it's set first
 	$page_contents['page_type_of_use'] ??= '';
@@ -98,7 +102,7 @@ function se_get_content($page, $mode = 'p') {
 					"ORDER" => ["page_sort" => "DESC"]
 				]);
 
-			$se_nav = se_array_multisort($se_nav, 'page_language', SORT_ASC, 'page_sort', SORT_ASC, SORT_NATURAL);
+			$se_nav = se_array_multisort(array_map('se_page_legacy_row', $se_nav), 'page_language', SORT_ASC, 'page_sort', SORT_ASC, SORT_NATURAL);
 		}
 
 	} else {
@@ -110,7 +114,7 @@ function se_get_content($page, $mode = 'p') {
 				"ORDER" => ["page_sort" => "DESC"]
 			]);
 
-		$se_nav = se_array_multisort($se_nav, 'page_language', SORT_ASC, 'page_sort', SORT_ASC, SORT_NATURAL);
+		$se_nav = se_array_multisort(array_map('se_page_legacy_row', $se_nav), 'page_language', SORT_ASC, 'page_sort', SORT_ASC, SORT_NATURAL);
 	}
 
 	$contents = array($page_contents,$se_nav);

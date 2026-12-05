@@ -360,6 +360,8 @@ function se_get_content_by_tag(string $tagNameClean, string $language): array {
             "page_status" => "public",
             "page_language" => $language
         ]);
+        // in the stored format from before raw data storage, see se_page_legacy_row()
+        $pages = array_map('se_page_legacy_row', $pages ?: []);
     }
 
     // se_get_post_entries()/se_get_event_entries() always glom pagination

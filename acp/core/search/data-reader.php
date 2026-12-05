@@ -39,8 +39,9 @@ if (strlen($q) >= 2) {
     // pages
     $pages = $db_content->select("se_pages", ["page_id", "page_title", "page_linkname", "page_authorized_users"], [
         "OR" => [
-            "page_title[~]" => $like,
-            "page_linkname[~]" => $like,
+            // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
+            "page_title[~]" => se_db_is_raw('se_pages') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
+            "page_linkname[~]" => se_db_is_raw('se_pages') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
         ],
         "LIMIT" => $limit
     ]);
@@ -51,8 +52,7 @@ if (strlen($q) >= 2) {
             $authorized_users = array_filter(explode(",", $page['page_authorized_users']));
             $can_edit = se_hasPermission('drm_acp_editpages') || in_array($_SESSION['user_nick'], $authorized_users, true);
             $items[] = [
-                'label' => $page['page_title'] !== '' ? $page['page_title'] : $page['page_linkname'],
-                // page_title is already sanitized at save time, like every other ACP list prints it unescaped
+                'label' => se_esc(se_db_text('se_pages', $page['page_title'] !== '' ? $page['page_title'] : $page['page_linkname'])),
                 'raw_label' => true,
                 'href' => $can_edit ? '/admin/pages/edit/'.$page['page_id'].'/' : null,
             ];

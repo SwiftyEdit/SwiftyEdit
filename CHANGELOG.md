@@ -13,8 +13,9 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 - Raw data storage: categories (name, title, description, keywords), tags
   (name), labels (title, description), product filters (title), blog posts
   and events (all text fields), snippets (title, keywords, label, classes,
-  link fields) and the titles of product features and options store their
-  texts as typed, no longer html-encoded. Escaping happens on output. The update converts the
+  link fields), the titles of product features and options and pages (title,
+  link name, meta data, classes, canonical URL, thumbnails, theme fields - also
+  in the page versions) store their texts as typed, no longer html-encoded. Escaping happens on output. The update converts the
   existing data once and saves a copy of the tables as JSON in
   `data/backups/` first. Characters like `<`, `>`, quotes and `&` are kept as
   typed instead of being removed or encoded, category teaser and text and
@@ -22,16 +23,24 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   posts and events are stored as the HTML of the editor (before: html-encoded
   HTML); like before, they are not cleaned with HTMLPurifier. The update
   empties the snippet cache (`data/cache/snippets/`), it is filled again when
-  a snippet is saved or the cache is rebuilt in the dashboard
+  a snippet is saved or the cache is rebuilt in the dashboard. Page
+  permalinks, short links, redirects, funnel URIs and translation URLs stay
+  as they are for now
 - Themes get categories, tag names, filter titles, posts, events, snippets,
-  features and options in the same html-encoded form as before, no changes
-  needed. `se_get_post_data()`, `se_get_event_data()`,
-  `se_get_post_entries()`, `se_get_event_entries()`, `se_get_snippet()`,
-  `se_get_posts_features()`, `se_get_posts_options()` and
-  `se_get_shortcodes()` also still return the encoded form. Add-ons that read
+  features, options and pages in the same html-encoded form as before, no
+  changes needed (also `page-values.php` of a theme in the page form).
+  `se_get_post_data()`, `se_get_event_data()`, `se_get_post_entries()`,
+  `se_get_event_entries()`, `se_get_snippet()`, `se_get_posts_features()`,
+  `se_get_posts_options()`, `se_get_shortcodes()`, `se_get_content()` and
+  `se_search_pages()` also still return the encoded form, like the
+  navigation cache and the `page.deleted` hook. Add-ons that read
   `se_categories`, `se_tags`, `se_labels`, `se_filter`, `se_posts`,
-  `se_events` or `se_snippets` directly get raw text now and must escape it
-  on output
+  `se_events`, `se_snippets`, `se_pages` or `se_pages_cache` directly get raw
+  text now and must escape it on output
+- Pages: the search (frontend, page list, ACP live search) finds titles and
+  keywords with umlauts, `&` or quotes; the API returns the canonical URL and
+  more than one thumbnail correctly (before: `&amp;` in the URL, the images
+  separated by an encoded `&lt;-&gt;`)
 - Snippets: the cache file of a snippet holds the row as it was stored
   (before: the form values, a link like `javascript:…` that the database
   rejects was still in the cache)

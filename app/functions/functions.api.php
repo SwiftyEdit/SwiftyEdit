@@ -651,14 +651,15 @@ function se_api_format_page(array $page, array $options = []): array {
     }
 
     $base = rtrim($se_base_url, '/') . '/';
-    $url = $page['page_canonical_url'] !== '' ? $page['page_canonical_url'] : $base . ltrim($page['page_permalink'], '/');
+    // text fields: raw once se_pages is converted, html-encoded before
+    $url = $page['page_canonical_url'] !== '' ? se_db_text('se_pages', $page['page_canonical_url']) : $base . ltrim($page['page_permalink'], '/');
 
     // final HTML (see install/contents/se_pages.php) - stripslashes() like
     // the frontend does in app/template-setup.php
     $content = stripslashes((string) $page['page_content']);
     if (!empty($options['render'])) {
         $content = se_api_render_text($content, $page['page_language'], [
-            'page_title' => $page['page_title'],
+            'page_title' => se_esc(se_db_text('se_pages', $page['page_title'])),
             'page_url' => $url
         ]);
     }
@@ -692,8 +693,8 @@ function se_api_format_page(array $page, array $options = []): array {
     return [
         'id' => (int) $page['page_id'],
         'lang' => $page['page_language'],
-        'title' => se_api_plain($page['page_title']),
-        'linkname' => se_api_plain($page['page_linkname']),
+        'title' => se_db_text('se_pages', $page['page_title']),
+        'linkname' => se_db_text('se_pages', $page['page_linkname']),
         'content' => $content,
         'slug' => $page['page_permalink'],
         'url' => $url,
@@ -706,12 +707,12 @@ function se_api_format_page(array $page, array $options = []): array {
         'redirect' => $redirect,
         'target' => $page['page_target'] !== '' ? $page['page_target'] : null,
         'translations' => (object) $translations,
-        'images' => se_api_image_urls($page['page_thumbnail']),
+        'images' => se_api_image_urls(se_db_text('se_pages', $page['page_thumbnail'])),
         'tags' => se_api_tags('page', (int) $page['page_id']),
-        'meta_description' => se_api_plain($page['page_meta_description']),
-        'meta_keywords' => se_api_plain($page['page_meta_keywords']),
+        'meta_description' => se_db_text('se_pages', $page['page_meta_description']),
+        'meta_keywords' => se_db_text('se_pages', $page['page_meta_keywords']),
         'meta_robots' => $page['page_meta_robots'],
-        'meta_author' => se_api_plain($page['page_meta_author']),
+        'meta_author' => se_db_text('se_pages', $page['page_meta_author']),
         'updated_at' => !empty($page['page_lastedit']) ? (int) $page['page_lastedit'] : null
     ];
 }

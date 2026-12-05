@@ -608,6 +608,12 @@ function se_search_pages($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
         return ["totalResults" => 0, "pages" => []];
     }
 
+    // the search term comes html-encoded (sanitizeUserInputs()), the stored
+    // texts before raw data storage were encoded too - a converted table holds raw text
+    if (se_db_is_raw('se_pages')) {
+        $str = htmlspecialchars_decode($str, ENT_QUOTES);
+    }
+
     // Fields to search in
     $searchFields = [
         'page_content', 'page_title',
@@ -670,7 +676,8 @@ function se_search_pages($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
 
     return [
         "totalResults" => $totalResults,
-        "pages"        => $pages
+        // in the stored format from before raw data storage, see se_page_legacy_row()
+        "pages"        => array_map('se_page_legacy_row', $pages)
     ];
 }
 
