@@ -181,6 +181,9 @@ function se_api_format_product(array $product, array $options = []): array {
     $restricted_prices = !empty($options['restricted_prices']);
     $render = !empty($options['render']);
 
+    // the decoding below expects the stored format from before raw data storage
+    $product = se_product_legacy_row($product);
+
     // HTML as stored, or with snippets/shortcodes resolved on request (?render=1)
     $teaser = htmlspecialchars_decode((string) $product['teaser']);
     $text = htmlspecialchars_decode((string) $product['text']);

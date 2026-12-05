@@ -13,34 +13,48 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 - Raw data storage: categories (name, title, description, keywords), tags
   (name), labels (title, description), product filters (title), blog posts
   and events (all text fields), snippets (title, keywords, label, classes,
-  link fields), the titles of product features and options and pages (title,
+  link fields), the titles of product features and options, pages (title,
   link name, meta data, classes, canonical URL, thumbnails, theme fields - also
-  in the page versions) store their texts as typed, no longer html-encoded. Escaping happens on output. The update converts the
+  in the page versions) and products (all text fields, canonical/RSS/product
+  URL) store their texts as typed, no longer html-encoded. Escaping happens on output. The update converts the
   existing data once and saves a copy of the tables as JSON in
   `data/backups/` first. Characters like `<`, `>`, quotes and `&` are kept as
   typed instead of being removed or encoded, category teaser and text and
   filter descriptions stay HTML as before. Teaser, text and price note of
-  posts and events are stored as the HTML of the editor (before: html-encoded
-  HTML); like before, they are not cleaned with HTMLPurifier. The update
-  empties the snippet cache (`data/cache/snippets/`), it is filled again when
-  a snippet is saved or the cache is rebuilt in the dashboard. Page
-  permalinks, short links, redirects, funnel URIs and translation URLs stay
-  as they are for now
+  posts and events and the texts of products are stored as the HTML of the
+  editor (before: html-encoded HTML); like before, they are not cleaned with
+  HTMLPurifier. The update empties the snippet cache (`data/cache/snippets/`)
+  and the product cache (`data/cache/products/`, not the slug maps), they are
+  filled again when a snippet or product is saved or the cache is rebuilt.
+  Page permalinks, short links, redirects, funnel URIs and translation URLs
+  and the slugs and translation URLs of products stay as they are for now
 - Themes get categories, tag names, filter titles, posts, events, snippets,
-  features, options and pages in the same html-encoded form as before, no
+  features, options, pages and products in the same html-encoded form as before, no
   changes needed (also `page-values.php` of a theme in the page form).
   `se_get_post_data()`, `se_get_event_data()`, `se_get_post_entries()`,
   `se_get_event_entries()`, `se_get_snippet()`, `se_get_posts_features()`,
-  `se_get_posts_options()`, `se_get_shortcodes()`, `se_get_content()` and
-  `se_search_pages()` also still return the encoded form, like the
+  `se_get_posts_options()`, `se_get_shortcodes()`, `se_get_content()`,
+  `se_search_pages()`, `se_get_products()`, `se_get_product_data()`,
+  `se_get_product_data_by_slug()`, `se_get_product_variants()` and
+  `se_search_products()` also still return the encoded form, like the
   navigation cache and the `page.deleted` hook. Add-ons that read
   `se_categories`, `se_tags`, `se_labels`, `se_filter`, `se_posts`,
-  `se_events`, `se_snippets`, `se_pages` or `se_pages_cache` directly get raw
-  text now and must escape it on output
+  `se_events`, `se_snippets`, `se_pages`, `se_pages_cache` or `se_products`
+  directly get raw text now and must escape it on output
 - Pages: the search (frontend, page list, ACP live search) finds titles and
   keywords with umlauts, `&` or quotes; the API returns the canonical URL and
   more than one thumbnail correctly (before: `&amp;` in the URL, the images
   separated by an encoded `&lt;-&gt;`)
+- Products: the search (frontend, product list, ACP live search, product
+  picker) finds texts with `&`, `<`, `>`, quotes or accents in the meta data;
+  a variant title taken over from the product title is escaped in the variant
+  list (before: output as HTML). The cache file of a product holds the row as
+  it was stored (before: the form values). Prices are checked on save (field
+  type `price`, decimal comma like `21,84873950`); a delivery time "no
+  specification" is stored as `0`
+- Pages: saving a page in an older installation no longer copies the former
+  column `page_addon_string` into the page versions (logged as an unknown
+  column, in development mode the save failed)
 - Snippets: the cache file of a snippet holds the row as it was stored
   (before: the form values, a link like `javascript:…` that the database
   rejects was still in the cache)
@@ -70,7 +84,7 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   converted. New functions `se_esc()` (escape for HTML output),
   `se_clean_text()`, `se_field_clean()` and `se_register_field_types()` for
   plugin tables. Field type `html_editor` for editor HTML that is stored
-  unchanged; `url` accepts addresses without a scheme (`www.example.com`) and
+  unchanged, `price` for prices with decimal comma; `url` accepts addresses without a scheme (`www.example.com`) and
   rejects other schemes than http(s), mailto and tel
 
 ## 2.4.1 - 2026-12-04 (Build 26-0243)

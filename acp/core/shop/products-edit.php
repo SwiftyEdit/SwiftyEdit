@@ -55,6 +55,11 @@ if(is_int($get_product_id)) {
 
 $record_data = $product_data ?? [];
 
+// the form decodes the stored format from before raw data storage
+if(is_array($product_data)) {
+    $product_data = se_product_legacy_row($product_data);
+}
+
 if(($product_data['type'] ?? '') == 'v') {
     // hide the submit as variant button
     $show_variant_button = false;

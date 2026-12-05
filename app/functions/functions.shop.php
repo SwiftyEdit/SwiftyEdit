@@ -86,7 +86,8 @@ function se_get_products($start, $limit, $filter)
             AND type LIKE '%p%'
             $order $limit_str";
 
-    $entries = $db_posts->query($sql, $map)->fetchAll(PDO::FETCH_ASSOC);
+    // themes and handlers get the stored format from before raw data storage
+    $entries = array_map('se_product_legacy_row', $db_posts->query($sql, $map)->fetchAll(PDO::FETCH_ASSOC));
 
     // Count query for statistics
     $sql_cnt = "SELECT
@@ -796,6 +797,39 @@ function se_build_sort_url($sort_value, $current_get = null) {
 
 
 
+/**
+ * a row of se_products in the stored format from before raw data storage:
+ * themes, handlers and plugins got the text fields html-encoded
+ * (htmlspecialchars, the editor HTML too), meta title, meta description and
+ * the variant color with htmlentities. Rows of an unconverted table are
+ * returned unchanged. Transitional, remove in V3.
+ *
+ * @param array $product
+ * @return array
+ */
+function se_product_legacy_row(array $product): array {
+    $encoding = array_fill_keys([
+        'lastedit_from', 'linked_ids', 'link_name', 'link_classes', 'title', 'teaser', 'text',
+        'text_label', 'text_additional1', 'text_additional1_label', 'text_additional2',
+        'text_additional2_label', 'text_additional3', 'text_additional3_label',
+        'text_additional4', 'text_additional4_label', 'text_additional5',
+        'text_additional5_label', 'text_scope_of_delivery', 'tags', 'author', 'rss_url',
+        'product_canonical_url', 'labels', 'attachments', 'template_values', 'notes',
+        'product_number', 'product_manufacturer', 'product_supplier', 'product_ean',
+        'product_mpn', 'product_guarantee_label', 'product_url', 'product_price_group',
+        'product_features_label', 'product_options_comment_label', 'product_variant_title',
+        'product_variant_description', 'product_price_label', 'product_textlib_price',
+        'product_textlib_content', 'product_currency', 'product_unit', 'product_unit_content',
+        'product_amount', 'product_related_label', 'product_accessories_label',
+        'product_addons_label', 'product_requires_label', 'file_attachment',
+        'file_attachment_external', 'file_attachment_as'
+    ], 'chars');
+    $encoding['meta_title'] = 'entities';
+    $encoding['meta_description'] = 'entities';
+    $encoding['product_variant_color'] = 'entities';
+    return se_db_legacy_row('se_products', $product, $encoding);
+}
+
 function se_getProductCachePath($id, $lang) {
     $baseDir = SE_CONTENT . '/cache/products';
     $range   = floor($id / 1000) * 1000; // 1542 → 1000
@@ -832,7 +866,7 @@ function se_get_product_data($id, $lang = null) {
                     return null;
                 }
                 $data['data_source'] = 'cache';
-                return $data;
+                return se_product_legacy_row($data);
             }
         }
 
@@ -848,7 +882,7 @@ function se_get_product_data($id, $lang = null) {
             return null;
         }
         $data['data_source'] = 'database';
-        return $data;
+        return se_product_legacy_row($data);
     }
 
     return null; // Product doesn't exists
@@ -931,7 +965,7 @@ function se_get_product_data_by_slug($slug, $lang = null, $variantId = null): mi
                             return null;
                         }
                         $data['data_source'] = 'cache';
-                        return $data;
+                        return se_product_legacy_row($data);
                     }
                 }
             }
@@ -957,7 +991,7 @@ function se_get_product_data_by_slug($slug, $lang = null, $variantId = null): mi
             return null;
         }
         $data['data_source'] = 'database';
-        return $data;
+        return se_product_legacy_row($data);
     }
 
     return null; // Product doesn't exists
@@ -1020,6 +1054,7 @@ function se_get_product_variants($id) {
     // internal columns, not meant for template output
     foreach ($products as &$product) {
         unset($product['status'], $product['releasedate']);
+        $product = se_product_legacy_row($product);
     }
     unset($product);
 
@@ -1063,6 +1098,8 @@ function se_get_product_price_range(int $id): ?array {
         if (!is_array($product)) {
             continue; // Product data invalid, skip to next
         }
+        // amount and unit go to the themes in the stored format from before raw data storage
+        $product = se_product_legacy_row($product);
 
         if (!empty($product['product_price_group']) && $product['product_price_group'] !== 'null') {
             // prices come from the price group only

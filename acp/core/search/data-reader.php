@@ -89,8 +89,9 @@ if (strlen($q) >= 2) {
     if (se_hasPermission('drm_can_publish')) {
         $products = $db_posts->select("se_products", ["id", "title", "product_number"], [
             "OR" => [
-                "title[~]" => $like,
-                "product_number[~]" => $like,
+                // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
+                "title[~]" => se_db_is_raw('se_products') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
+                "product_number[~]" => se_db_is_raw('se_products') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
             ],
             "LIMIT" => $limit
         ]);
@@ -99,7 +100,7 @@ if (strlen($q) >= 2) {
             $items = [];
             foreach ($products as $product) {
                 $items[] = [
-                    'label' => $product['title'] !== '' ? $product['title'] : $product['product_number'],
+                    'label' => se_esc(se_db_text('se_products', $product['title'] !== '' ? $product['title'] : $product['product_number'])),
                     'raw_label' => true,
                     'href' => '/admin/shop/edit/'.$product['id'].'/',
                 ];

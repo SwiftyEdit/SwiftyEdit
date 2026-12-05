@@ -17,8 +17,13 @@
 
 $list_writer_uri = '/admin-xhr/shop/write/';
 
-// text fields are stored html-encoded (shop data-writer), Twig escapes on output
+// the search strings in the session are html-encoded, Twig escapes on output
 $decode = static fn($value) => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
+
+// the text fields of a converted table are raw, before that they were stored html-encoded
+$raw = se_db_is_raw('se_products');
+// a search string from the session (sanitizeUserInputs) as it is compared with the stored text
+$search_term = static fn(string $term): string => $raw ? htmlspecialchars_decode($term, ENT_QUOTES) : $term;
 
 $global_filter_languages = json_decode($_SESSION['global_filter_languages'] ?? '',true);
 
@@ -57,10 +62,10 @@ if($_REQUEST['action'] == 'list_keyword_btn') {
     foreach($get_keywords as $keyword => $count) {
         $keyword = trim((string) $keyword);
         $keywords[] = [
-            // the value is posted back and compared with the stored (encoded) keywords
-            'name' => $decode($keyword),
+            // the value is posted back, stored sanitized in the session and compared with the stored keywords
+            'name' => se_db_text('se_products', $keyword),
             'count' => $count,
-            'active' => in_array($keyword, $active_keywords)
+            'active' => in_array($raw ? (string) sanitizeUserInputs($keyword) : $keyword, $active_keywords)
         ];
     }
     echo $twig->render('components/list/keyword-buttons.twig', [
@@ -92,12 +97,14 @@ if($_REQUEST['action'] == 'list_products') {
     $search_columns = ['title', 'teaser', 'text', 'text_additional1', 'text_additional2', 'text_additional3', 'text_additional4', 'text_additional5'];
     $search = array_values(array_filter(explode(" ", $_SESSION['products_text_filter'] ?? '')));
     foreach($search as $i => $keyword) {
+        $keyword = $search_term($keyword);
         $db_where["OR #search$i"] = array_fill_keys(array_map(static fn($column) => $column.'[~]', $search_columns), "%$keyword%");
     }
 
     // keywords of the sidebar: every selected keyword has to be part of the tags
     $tags = array_values(array_filter(explode(",", $_SESSION['products_keyword_filter'] ?? '')));
     foreach($tags as $i => $tag) {
+        $tag = $search_term($tag);
         $db_where["AND #tag$i"] = ["tags[~]" => "%$tag%"];
     }
 
@@ -137,6 +144,8 @@ if($_REQUEST['action'] == 'list_products') {
     $products = [];
     foreach($products_data as $product) {
 
+        // the code below decodes the stored format from before raw data storage
+        $product = se_product_legacy_row($product);
         $product_id = (int) $product['id'];
 
         $teaser_plain = strip_tags(htmlspecialchars_decode((string) $product['teaser']));
@@ -246,7 +255,7 @@ if(($_REQUEST['show'] ?? '') == 'products_by_filter') {
         "LIMIT" => 50,
     ]);
     echo $twig->render('shop/filter-products.twig', [
-        'products' => array_map(static fn($product) => ['id' => $product['id'], 'title' => $decode($product['title'])], $get_products)
+        'products' => array_map(static fn($product) => ['id' => $product['id'], 'title' => se_db_text('se_products', $product['title'])], $get_products)
     ]);
 }
 
@@ -678,7 +687,7 @@ if($_REQUEST['action'] == 'check_missing_sku') {
         'title' => 'Missing SKU',
         'count' => count($missing_sku),
         'groups' => [[
-            'products' => array_map(static fn($item) => ['id' => $item['id'], 'title' => $decode($item['title'])], $missing_sku)
+            'products' => array_map(static fn($item) => ['id' => $item['id'], 'title' => se_db_text('se_products', $item['title'])], $missing_sku)
         ]]
     ]);
     exit;
@@ -720,7 +729,7 @@ if($_REQUEST['action'] == 'check_slug') {
     if(count($conflicts) > 0) {
         echo $twig->render('shop/slug-check.twig', [
             'is_duplicate' => $is_duplicate,
-            'products' => array_map(static fn($item) => ['id' => $item['id'], 'title' => $decode($item['title'])], $conflicts)
+            'products' => array_map(static fn($item) => ['id' => $item['id'], 'title' => se_db_text('se_products', $item['title'])], $conflicts)
         ]);
     }
     exit;
@@ -753,7 +762,7 @@ if($_REQUEST['action'] == 'check_double_slugs') {
         }
         $groups[] = [
             'name' => strtoupper((string) $items[0]['product_lang']) . ' ' . rtrim((string) $items[0]['slug'], '/') . '/',
-            'products' => array_map(static fn($item) => ['id' => $item['id'], 'title' => $decode($item['title'])], $items)
+            'products' => array_map(static fn($item) => ['id' => $item['id'], 'title' => se_db_text('se_products', $item['title'])], $items)
         ];
         $cnt_duplicates += count($items);
     }

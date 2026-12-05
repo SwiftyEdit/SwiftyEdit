@@ -222,6 +222,10 @@ if ($_REQUEST['widget'] == 'product-select') {
     // every keyword has to match one of the fields
     $filter_by_str = [];
     foreach (array_values(array_filter(explode(" ", $match_str))) as $i => $f) {
+        // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
+        if (se_db_is_raw('se_products')) {
+            $f = htmlspecialchars_decode($f, ENT_QUOTES);
+        }
         $filter_by_str["OR #search$i"] = [
             "id[~]" => "%$f%",
             "title[~]" => "%$f%",
@@ -259,9 +263,9 @@ if ($_REQUEST['widget'] == 'product-select') {
     foreach ($products_data as &$product) {
         $product['product_id'] = (int)$product['id'];
         $product['flag_src'] = return_language_flag_src($product['product_lang']);
-        // stored html-encoded, Twig escapes on output
-        $product['title'] = $decode($product['title']);
-        $product['product_number'] = $decode($product['product_number']);
+        // raw text once se_products is converted, html-encoded before - Twig escapes on output
+        $product['title'] = se_db_text('se_products', $product['title']);
+        $product['product_number'] = se_db_text('se_products', $product['product_number']);
     }
 
     $pagination_classes = [

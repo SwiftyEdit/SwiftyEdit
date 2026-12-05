@@ -107,7 +107,8 @@ $log_product = static function(string $action, int $id, array $product): void {
     if($title === '') {
         $title = (string) ($product['title'] ?? '');
     }
-    se_log_content($action, 'product', $id, $title);
+    // se_log_content() decodes the label - hand it over encoded, raw or not
+    se_log_content($action, 'product', $id, se_esc(se_db_text('se_products', $title)));
 };
 
 // delete product
@@ -194,7 +195,9 @@ if(isset($_POST['save_product']) OR isset($_POST['save_variant'])) {
     // create cache files
     // cache file for the product, rebuild slug map
 
-    se_updateProductCache($id, $prepared_data);
+    // from the stored row - the field types may have changed values on write
+    $stored_product = $db_posts->get("se_products", "*", ["id" => (int) $id]);
+    se_updateProductCache($id, is_array($stored_product) ? $stored_product : $prepared_data);
     se_generate_xml_sitemap('products');
 
     se_set_content_tags('product', $id, explode(',', $_POST['content_tags'] ?? ''));

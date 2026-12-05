@@ -690,6 +690,12 @@ function se_search_products($str, $lang, $currentPage = 1, $itemsPerPage = 10) {
         return ["totalResults" => 0, "products" => []];
     }
 
+    // the search term comes html-encoded (sanitizeUserInputs()), like the
+    // stored texts before raw data storage - a converted table holds raw text
+    if (se_db_is_raw('se_products')) {
+        $str = htmlspecialchars_decode($str, ENT_QUOTES);
+    }
+
     // Fields to search in
     $searchFields = [
         "title","teaser","text",
@@ -745,7 +751,8 @@ function se_search_products($str, $lang, $currentPage = 1, $itemsPerPage = 10) {
     // Execute
     $sth = $db_posts->pdo->prepare($productsSql);
     $sth->execute($productsParams);
-    $products = $sth->fetchAll(PDO::FETCH_ASSOC);
+    // themes get the stored format from before raw data storage
+    $products = array_map('se_product_legacy_row', $sth->fetchAll(PDO::FETCH_ASSOC));
 
     return [
         "totalResults" => $totalResults,

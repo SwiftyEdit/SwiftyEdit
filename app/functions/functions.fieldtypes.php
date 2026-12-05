@@ -20,11 +20,14 @@
  *
  * Types: text, text_multiline, html_full, html_editor, int, float, bool, slug,
  * hash, uuid, url, email, lang, enum:a,b,c, json, json_text, timestamp,
- * media_list, raw
+ * media_list, price, raw
  *
  * html_editor: HTML from the content editors, stored as it is (not purified,
  * like before raw data storage). Purifying editor content is decided later
  * for pages, posts, events and products together.
+ *
+ * price: decimal comma string like "21,84873950" (how the shop stores and
+ * calculates prices), normalized by the rules of se_sanitize_price().
  */
 
 /**
@@ -361,6 +364,29 @@ function se_field_clean(string $type, mixed $value, ?int $max_length = null, ?st
             }
             $value = $list;
             break;
+
+        case 'price':
+            // same rules as se_sanitize_price(): only digits , . - one dot and
+            // no comma is the decimal separator, a dot next to a comma is a
+            // thousands separator. Anything else is no price.
+            $value = is_scalar($value) ? (string) $value : '';
+            $value = preg_replace('/[^0-9,.]/', '', $value) ?? '';
+            $parts = explode(',', $value);
+            if(count($parts) > 2) {
+                $value = $parts[0].','.implode('', array_slice($parts, 1));
+            }
+            if(substr_count($value, '.') === 1 && !str_contains($value, ',')) {
+                $value = str_replace('.', ',', $value);
+            }
+            if(str_contains($value, '.') && str_contains($value, ',')) {
+                $value = str_replace('.', '', $value);
+            }
+            if($value !== '' && !preg_match('/^\d+(,\d+)?$/', $value)) {
+                $issue = 'invalid price value';
+                return '';
+            }
+            // a normalized format ("12.50" -> "12,50") is no issue
+            return $value;
 
         case 'json':
         case 'json_text':

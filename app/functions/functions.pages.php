@@ -190,6 +190,14 @@ function se_snapshot_page($id) {
     /* reset id */
     unset($columns_cache['page_id']);
 
+    // only the columns of se_pages_cache - older installations still have
+    // columns in se_pages that were renamed since (page_addon_string), the
+    // field types would drop them (production) or throw (development)
+    $cache_definition = se_get_field_types('se_pages_cache');
+    if ($cache_definition !== null) {
+        $columns_cache = array_intersect_key($columns_cache, $cache_definition['types']);
+    }
+
     $db_content->insert("se_pages_cache", $columns_cache);
 
     $max_versions = (int) ($se_settings['nbr_page_versions'] ?? 0) ?: 25;

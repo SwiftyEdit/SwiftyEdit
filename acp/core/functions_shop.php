@@ -39,6 +39,10 @@ function se_prepareProductData($data, $id = null) {
     $cols = [];
     require SE_ROOT.'install/contents/se_products.php';
 
+    // raw text once se_products is converted (the field types clean the values
+    // on write, see install/contents/se_products.php), html-encoded before
+    $raw = se_db_is_raw('se_products');
+
     if (!empty($data['context']) && $data['context'] === 'cache') {
         // generate cache files, copy data from database (a row of se_products,
         // see se_rebuild_all_product_cache() - its "id" sets $id here)
@@ -56,7 +60,7 @@ function se_prepareProductData($data, $id = null) {
         // "id" never comes from the form - it is the parameter $id
         foreach ($data as $key => $val) {
             if (is_string($val) && $key !== 'id' && array_key_exists($key, $cols)) {
-                $$key = @htmlspecialchars($val, ENT_QUOTES);
+                $$key = $raw ? $val : @htmlspecialchars($val, ENT_QUOTES);
             }
         }
 
@@ -177,6 +181,13 @@ function se_prepareProductData($data, $id = null) {
         // metas
         $meta_title = $data['meta_title'] ?: $data['title'];
         $meta_description = $data['meta_description'] ?: strip_tags($data['teaser']);
+        if ($raw && $data['meta_description'] == '') {
+            // the teaser is HTML: its plain text, entities included (&amp; -> &)
+            $meta_description = html_entity_decode($meta_description, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+
+        // snippet id, "no_specification" from the form is 0 (readers cast to int)
+        $product_delivery_time = (int) ($data['product_delivery_time'] ?? 0);
         $lastedit_from = $_SESSION['user_nick'];
     }
 
@@ -270,11 +281,19 @@ function se_prepareProductData($data, $id = null) {
     // encode form input only - rows from the database (cache context) are
     // already encoded, encoding them again stored "&amp;uuml;" in the cache
     if (($data['context'] ?? '') !== 'cache') {
-        // @phpstan-ignore variable.undefined (set from $data by the $$key loop above)
-        $meta_title = se_return_clean_value($meta_title);
-        // @phpstan-ignore variable.undefined (set from $data by the $$key loop above)
-        $meta_description = se_return_clean_value($meta_description);
-        $product_variant_color = se_return_clean_value($data['product_variant_color']);
+        if ($raw) {
+            // @phpstan-ignore variable.undefined (set from $data by the $$key loop above)
+            $meta_title = se_clean_text($meta_title);
+            // @phpstan-ignore variable.undefined (set from $data by the $$key loop above)
+            $meta_description = se_clean_text($meta_description);
+            $product_variant_color = se_clean_text($data['product_variant_color']);
+        } else {
+            // @phpstan-ignore variable.undefined (set from $data by the $$key loop above)
+            $meta_title = se_return_clean_value($meta_title);
+            // @phpstan-ignore variable.undefined (set from $data by the $$key loop above)
+            $meta_description = se_return_clean_value($meta_description);
+            $product_variant_color = se_return_clean_value($data['product_variant_color']);
+        }
     }
 
     // variants title and description
