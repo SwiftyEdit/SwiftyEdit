@@ -62,6 +62,10 @@ if($_REQUEST['action'] == 'list_events') {
         $this_filter = explode(" ",$match_str);
         foreach($this_filter as $f) {
             if($f == "") { continue; }
+            // the keywords are stored sanitized (html-encoded), a converted table holds raw text
+            if(se_db_is_raw('se_events')) {
+                $f = htmlspecialchars_decode($f, ENT_QUOTES);
+            }
             $filter_by_str = [
                 "OR" => [
                     "title[~]" => "%$f%",
@@ -105,6 +109,9 @@ if($_REQUEST['action'] == 'list_events') {
 
     $events = [];
     foreach($events_data as $post) {
+
+        // html-encoded like before raw data storage, the code below decodes it
+        $post = se_event_legacy_row($post);
 
         $teaser = html_entity_decode(se_return_first_chars($post['teaser'], 100, false), ENT_QUOTES, 'UTF-8');
         $teaser_plain = strip_tags(htmlspecialchars_decode((string) $post['teaser']));
@@ -199,7 +206,7 @@ if($_REQUEST['action'] == 'list_bookings') {
     foreach($events_data as $event) {
         $events[] = [
             'id' => (int) $event['id'],
-            'title' => $decode($event['title']),
+            'title' => se_db_text('se_events', $event['title']),
             'lang' => $event['event_lang'],
             'lang_flag' => return_language_flag_src($event['event_lang']),
             'start' => se_format_datetime($event['event_startdate']),

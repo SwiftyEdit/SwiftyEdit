@@ -478,17 +478,18 @@ function se_api_format_post(array $post, array $options = []): array {
     $base = rtrim($se_base_url, '/') . '/';
 
     // no detail page -> no url, like the post_href in posts-list.php
-    $url = $post['post_canonical_url'];
+    $url = se_db_text('se_posts', $post['post_canonical_url']);
     if ((int) $post['post_hide_detail_page'] === 1 || $url === '') {
         $url = null;
     }
 
     // HTML as stored, or with snippets/shortcodes resolved on request (?render=1)
-    $teaser = htmlspecialchars_decode((string) $post['post_teaser']);
-    $text = htmlspecialchars_decode((string) $post['post_text']);
+    $teaser = se_db_text('se_posts', $post['post_teaser']);
+    $text = se_db_text('se_posts', $post['post_text']);
     if (!empty($options['render'])) {
         $render_vars = [
-            'page_title' => $post['post_meta_title'] != '' ? $post['post_meta_title'] : $post['post_title'],
+            // escaped like in the frontend, the snippets print it as it is
+            'page_title' => se_esc(se_db_text('se_posts', $post['post_meta_title'] != '' ? $post['post_meta_title'] : $post['post_title'])),
             'page_url' => (string) $url
         ];
         $teaser = se_api_render_text($teaser, $post['post_lang'], $render_vars);
@@ -510,8 +511,8 @@ function se_api_format_post(array $post, array $options = []): array {
     $link = null;
     if ($post['post_link'] !== '') {
         $link = [
-            'url' => $post['post_link'],
-            'text' => se_api_plain($post['post_link_text'])
+            'url' => se_db_text('se_posts', $post['post_link']),
+            'text' => se_db_text('se_posts', $post['post_link_text'])
         ];
     }
 
@@ -520,9 +521,9 @@ function se_api_format_post(array $post, array $options = []): array {
         $file = [
             // stored relative, e.g. "../files/manual.pdf" (see posts-display.php)
             'url' => $post['post_file_attachment'] !== '' ? $base . ltrim(str_replace('../', '/', $post['post_file_attachment']), '/') : null,
-            'external_url' => $post['post_file_attachment_external'] !== '' ? $post['post_file_attachment_external'] : null,
-            'license' => se_api_plain($post['post_file_license']),
-            'version' => se_api_plain($post['post_file_version'])
+            'external_url' => $post['post_file_attachment_external'] !== '' ? se_db_text('se_posts', $post['post_file_attachment_external']) : null,
+            'license' => se_db_text('se_posts', $post['post_file_license']),
+            'version' => se_db_text('se_posts', $post['post_file_version'])
         ];
     }
 
@@ -531,24 +532,24 @@ function se_api_format_post(array $post, array $options = []): array {
         'uuid' => $post['post_uuid'] !== '' ? $post['post_uuid'] : null,
         'type' => $types[$post['post_type']] ?? $post['post_type'],
         'lang' => $post['post_lang'],
-        'title' => se_api_plain($post['post_title']),
+        'title' => se_db_text('se_posts', $post['post_title']),
         'teaser' => $teaser,
         'text' => $text,
         'slug' => $post['post_slug'],
         'url' => $url,
         'images' => se_api_image_urls($post['post_images']),
         'gallery' => $gallery,
-        'video_url' => $post['post_video_url'] !== '' ? $post['post_video_url'] : null,
+        'video_url' => $post['post_video_url'] !== '' ? se_db_text('se_posts', $post['post_video_url']) : null,
         'link' => $link,
         'file' => $file,
         'categories' => se_api_categories($post['post_categories']),
         'tags' => se_api_tags('post', (int) $post['post_id']),
-        'author' => se_api_plain($post['post_author']),
-        'source' => se_api_plain($post['post_source']),
-        'meta_title' => se_api_plain($post['post_meta_title']),
-        'meta_description' => se_api_plain($post['post_meta_description']),
+        'author' => se_db_text('se_posts', $post['post_author']),
+        'source' => se_db_text('se_posts', $post['post_source']),
+        'meta_title' => se_db_text('se_posts', $post['post_meta_title']),
+        'meta_description' => se_db_text('se_posts', $post['post_meta_description']),
         // like products, the "post_tags" column holds the meta keywords
-        'meta_keywords' => se_api_plain($post['post_tags']),
+        'meta_keywords' => se_db_text('se_posts', $post['post_tags']),
         'released_at' => !empty($post['post_releasedate']) ? (int) $post['post_releasedate'] : null,
         'updated_at' => !empty($post['post_lastedit']) ? (int) $post['post_lastedit'] : null
     ];
@@ -566,12 +567,13 @@ function se_api_format_post(array $post, array $options = []): array {
 function se_api_format_event(array $event, array $options = []): array {
 
     // HTML as stored, or with snippets/shortcodes resolved on request (?render=1)
-    $teaser = htmlspecialchars_decode((string) $event['teaser']);
-    $text = htmlspecialchars_decode((string) $event['text']);
+    $teaser = se_db_text('se_events', $event['teaser']);
+    $text = se_db_text('se_events', $event['text']);
     if (!empty($options['render'])) {
         $render_vars = [
-            'page_title' => $event['meta_title'] != '' ? $event['meta_title'] : $event['title'],
-            'page_url' => $event['canonical_url']
+            // escaped like in the frontend, the snippets print it as it is
+            'page_title' => se_esc(se_db_text('se_events', $event['meta_title'] != '' ? $event['meta_title'] : $event['title'])),
+            'page_url' => se_db_text('se_events', $event['canonical_url'])
         ];
         $teaser = se_api_render_text($teaser, $event['event_lang'], $render_vars);
         $text = se_api_render_text($text, $event['event_lang'], $render_vars);
@@ -588,7 +590,7 @@ function se_api_format_event(array $event, array $options = []): array {
         }
         $guestlist = [
             'access' => (int) $event['event_guestlist'] === 2 ? 'registered' : 'everybody',
-            'limit' => $event['event_guestlist_limit'] !== '' ? (int) $event['event_guestlist_limit'] : null,
+            'limit' => $event['event_guestlist_limit'] !== '' ? (int) se_db_text('se_events', $event['event_guestlist_limit']) : null,
             'confirmed' => $confirmed
         ];
     }
@@ -597,30 +599,30 @@ function se_api_format_event(array $event, array $options = []): array {
         'id' => (int) $event['id'],
         'uuid' => $event['uuid'] !== '' ? $event['uuid'] : null,
         'lang' => $event['event_lang'],
-        'title' => se_api_plain($event['title']),
+        'title' => se_db_text('se_events', $event['title']),
         'teaser' => $teaser,
         'text' => $text,
         'slug' => $event['slug'],
-        'url' => $event['canonical_url'] !== '' ? $event['canonical_url'] : null,
+        'url' => $event['canonical_url'] !== '' ? se_db_text('se_events', $event['canonical_url']) : null,
         'start_at' => !empty($event['event_startdate']) ? (int) $event['event_startdate'] : null,
         'end_at' => !empty($event['event_enddate']) ? (int) $event['event_enddate'] : null,
         'location' => [
-            'street' => se_api_plain($event['event_street']),
-            'street_nbr' => se_api_plain($event['event_street_nbr']),
-            'zip' => se_api_plain($event['event_zip']),
-            'city' => se_api_plain($event['event_city'])
+            'street' => se_db_text('se_events', $event['event_street']),
+            'street_nbr' => se_db_text('se_events', $event['event_street_nbr']),
+            'zip' => se_db_text('se_events', $event['event_zip']),
+            'city' => se_db_text('se_events', $event['event_city'])
         ],
         // HTML, decoded the same way as on the event page
-        'price_note' => html_entity_decode((string) $event['event_price_note'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+        'price_note' => se_db_text('se_events', $event['event_price_note']),
         'guestlist' => $guestlist,
         'images' => se_api_image_urls($event['images']),
         'categories' => se_api_categories($event['categories']),
         'tags' => se_api_tags('event', (int) $event['id']),
-        'author' => se_api_plain($event['author']),
-        'meta_title' => se_api_plain($event['meta_title']),
-        'meta_description' => se_api_plain($event['meta_description']),
+        'author' => se_db_text('se_events', $event['author']),
+        'meta_title' => se_db_text('se_events', $event['meta_title']),
+        'meta_description' => se_db_text('se_events', $event['meta_description']),
         // like products and posts, the "tags" column holds the meta keywords
-        'meta_keywords' => se_api_plain($event['tags']),
+        'meta_keywords' => se_db_text('se_events', $event['tags']),
         'released_at' => !empty($event['releasedate']) ? (int) $event['releasedate'] : null,
         'updated_at' => !empty($event['lastedit']) ? (int) $event['lastedit'] : null
     ];

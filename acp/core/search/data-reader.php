@@ -109,8 +109,9 @@ if (strlen($q) >= 2) {
 
     // blog posts
     if (se_hasPermission('drm_can_publish')) {
+        // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
         $posts = $db_posts->select("se_posts", ["post_id", "post_title"], [
-            "post_title[~]" => $like,
+            "post_title[~]" => se_db_is_raw('se_posts') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
             "LIMIT" => $limit
         ]);
 
@@ -118,7 +119,7 @@ if (strlen($q) >= 2) {
             $items = [];
             foreach ($posts as $post) {
                 $items[] = [
-                    'label' => $post['post_title'],
+                    'label' => se_esc(se_db_text('se_posts', $post['post_title'])),
                     'raw_label' => true,
                     'href' => '/admin/blog/edit/'.$post['post_id'].'/',
                 ];
@@ -130,7 +131,7 @@ if (strlen($q) >= 2) {
     // events - events-edit.php only reads the id from $_POST, there is no GET route
     if (se_hasPermission('drm_can_publish')) {
         $events = $db_posts->select("se_events", ["id", "title"], [
-            "title[~]" => $like,
+            "title[~]" => se_db_is_raw('se_events') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
             "LIMIT" => $limit
         ]);
 
@@ -138,7 +139,7 @@ if (strlen($q) >= 2) {
             $items = [];
             foreach ($events as $event) {
                 $items[] = [
-                    'label' => $event['title'],
+                    'label' => se_esc(se_db_text('se_events', $event['title'])),
                     'raw_label' => true,
                     'form_action' => '/admin/events/edit/',
                     'form_field' => 'id',

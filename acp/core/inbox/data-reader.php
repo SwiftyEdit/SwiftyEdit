@@ -94,7 +94,8 @@ if($action == 'list_comments') {
             'parent_id' => (int) $comment['comment_parent_id'],
             'relation' => [
                 'type' => $relation_labels[$type],
-                'title' => $decode($titles[$type][(int) $comment['comment_relation_id']] ?? '')
+                // raw text once the table is converted, html-encoded before
+                'title' => se_db_text(['p' => 'se_pages', 'b' => 'se_posts', 'c' => 'se_products'][$type] ?? '', $titles[$type][(int) $comment['comment_relation_id']] ?? '')
             ]
         ];
     }
@@ -115,7 +116,7 @@ if($action == 'list_comments') {
  * @param array $relations list of [type, id]
  * @return array "type:id" => decoded title
  */
-$vote_relation_titles = static function(array $relations) use ($db_content, $db_posts, $decode): array {
+$vote_relation_titles = static function(array $relations) use ($db_content, $db_posts): array {
     $ids = ['p' => [], 'b' => [], 'e' => [], 's' => []];
     foreach($relations as [$type, $id]) {
         if(isset($ids[$type])) {
@@ -134,7 +135,8 @@ $vote_relation_titles = static function(array $relations) use ($db_content, $db_
             continue;
         }
         foreach($db->select($table, [$id_column, $title_column], [$id_column => array_unique($ids[$type])]) as $row) {
-            $titles[$type.':'.$row[$id_column]] = $decode($row[$title_column]);
+            // raw text once the table is converted, html-encoded before
+            $titles[$type.':'.$row[$id_column]] = se_db_text($table, $row[$title_column]);
         }
     }
     return $titles;

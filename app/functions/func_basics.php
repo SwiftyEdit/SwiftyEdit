@@ -755,6 +755,12 @@ function se_search_posts($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
         return ["totalResults" => 0, "posts" => []];
     }
 
+    // the search term comes html-encoded (sanitizeUserInputs()), like the
+    // stored texts before raw data storage - a converted table holds raw text
+    if (se_db_is_raw('se_posts')) {
+        $str = htmlspecialchars_decode($str, ENT_QUOTES);
+    }
+
     // Fields to search in
     $searchFields = [
         'post_title', 'post_teaser', 'post_text',
@@ -815,7 +821,8 @@ function se_search_posts($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
 
     $sth = $db_posts->pdo->prepare($postsSql);
     $sth->execute($postsParams);
-    $posts = $sth->fetchAll(PDO::FETCH_ASSOC);
+    // html-encoded like before raw data storage
+    $posts = array_map('se_post_legacy_row', $sth->fetchAll(PDO::FETCH_ASSOC));
 
     return [
         "totalResults" => $totalResults,
@@ -830,6 +837,12 @@ function se_search_events($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
     $str = trim($str);
     if ($str === '') {
         return ["totalResults" => 0, "events" => []];
+    }
+
+    // the search term comes html-encoded (sanitizeUserInputs()), like the
+    // stored texts before raw data storage - a converted table holds raw text
+    if (se_db_is_raw('se_events')) {
+        $str = htmlspecialchars_decode($str, ENT_QUOTES);
     }
 
     // Fields to search in
@@ -891,7 +904,8 @@ function se_search_events($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
 
     $sth = $db_posts->pdo->prepare($eventsSql);
     $sth->execute($eventsParams);
-    $events = $sth->fetchAll(PDO::FETCH_ASSOC);
+    // html-encoded like before raw data storage
+    $events = array_map('se_event_legacy_row', $sth->fetchAll(PDO::FETCH_ASSOC));
 
     return [
         "totalResults" => $totalResults,

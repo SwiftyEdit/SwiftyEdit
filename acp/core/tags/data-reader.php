@@ -57,7 +57,8 @@ if($_REQUEST['action'] == 'list') {
             $config['id'] => array_values(array_unique($ids))
         ]);
         foreach($rows as $row) {
-            $titles[$type][$row[$config['id']]] = $decode($row[$config['title']]);
+            // raw text once the table is converted, html-encoded before
+            $titles[$type][$row[$config['id']]] = se_db_text($config['table'], $row[$config['title']]);
         }
     }
 

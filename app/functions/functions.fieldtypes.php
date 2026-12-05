@@ -18,8 +18,13 @@
  * se_migrations - before that, old and new data would get mixed. Writes to
  * tables without active types pass through unchanged (SeMedoo, app/classes).
  *
- * Types: text, text_multiline, html_full, int, float, bool, slug, hash, uuid,
- * url, email, lang, enum:a,b,c, json, json_text, timestamp, media_list, raw
+ * Types: text, text_multiline, html_full, html_editor, int, float, bool, slug,
+ * hash, uuid, url, email, lang, enum:a,b,c, json, json_text, timestamp,
+ * media_list, raw
+ *
+ * html_editor: HTML from the content editors, stored as it is (not purified,
+ * like before raw data storage). Purifying editor content is decided later
+ * for pages, posts, events and products together.
  */
 
 /**
@@ -97,6 +102,33 @@ function se_db_text(string $table, mixed $value): string {
         return (string) $value;
     }
     return html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+/**
+ * A row in the stored format from before raw data storage - for code that
+ * still expects html-encoded values (handlers, themes, plugin hooks).
+ * Transitional, remove in V3 together with the consumers' decoding.
+ *
+ * Rows of tables that aren't converted yet are returned unchanged.
+ *
+ * @param string $table
+ * @param array $row
+ * @param array<string, string> $encoding column => 'chars' (htmlspecialchars) or 'entities' (htmlentities)
+ * @return array
+ */
+function se_db_legacy_row(string $table, array $row, array $encoding): array {
+    if(!se_db_is_raw($table)) {
+        return $row;
+    }
+    foreach($encoding as $column => $mode) {
+        if(!isset($row[$column]) || !is_string($row[$column])) {
+            continue;
+        }
+        $row[$column] = ($mode === 'entities')
+            ? htmlentities($row[$column], ENT_QUOTES, 'UTF-8')
+            : htmlspecialchars($row[$column], ENT_QUOTES, 'UTF-8');
+    }
+    return $row;
 }
 
 /**
@@ -223,6 +255,13 @@ function se_field_clean(string $type, mixed $value, ?int $max_length = null, ?st
             }
             return se_purify_html($value);
 
+        case 'html_editor':
+            if(!is_string($value)) {
+                $issue = 'not a string';
+                return '';
+            }
+            return $value;
+
         case 'int':
         case 'timestamp':
             if(is_bool($value) || $value === '') {
@@ -293,21 +332,34 @@ function se_field_clean(string $type, mixed $value, ?int $max_length = null, ?st
             break;
 
         case 'url':
-            // absolute http(s)/mailto/tel urls, or relative to the site
+            // http(s)/mailto/tel urls, or without a scheme (relative, www.example.com).
+            // A scheme is everything before a colon that comes before the first
+            // / ? # - whitespace and control characters in it are ignored, like
+            // browsers do (java\tscript:)
             $value = is_scalar($value) ? se_clean_text($value) : '';
-            if($value !== '' && !preg_match('#^[/\#?]#', $value)) {
-                $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
-                if(!in_array($scheme, ['http', 'https', 'mailto', 'tel'], true)) {
-                    $value = '';
+            $colon = strpos($value, ':');
+            if($colon !== false) {
+                $delimiter = strcspn($value, '/?#');
+                if($colon < $delimiter) {
+                    $scheme = strtolower((string) preg_replace('/[\s\x00-\x1F]+/', '', substr($value, 0, $colon)));
+                    if(!in_array($scheme, ['http', 'https', 'mailto', 'tel'], true)) {
+                        $issue = 'scheme not allowed';
+                        $value = '';
+                    }
                 }
             }
             break;
 
         case 'media_list':
-            // image paths, several are joined with <->
+            // image paths, several are joined with <-> - a leading/trailing <-> is
+            // kept, readers of posts and events take the first image from index 1
             $value = is_scalar($value) ? (string) $value : '';
             $paths = array_filter(array_map('se_filter_filepath', explode('<->', $value)));
-            $value = implode('<->', $paths);
+            $list = implode('<->', $paths);
+            if($list !== '') {
+                $list = (str_starts_with($value, '<->') ? '<->' : '').$list.(str_ends_with($value, '<->') ? '<->' : '');
+            }
+            $value = $list;
             break;
 
         case 'json':

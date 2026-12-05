@@ -11,17 +11,27 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 ## 2.5.0 - 2026-12-04 (Build 26-0244)
 
 - Raw data storage: categories (name, title, description, keywords), tags
-  (name), labels (title, description) and product filters (title) store
-  their texts as typed, no
-  longer html-encoded. Escaping happens on output. The update converts the
+  (name), labels (title, description), product filters (title), blog posts
+  and events (all text fields) store their texts as typed, no longer
+  html-encoded. Escaping happens on output. The update converts the
   existing data once and saves a copy of the tables as JSON in
   `data/backups/` first. Characters like `<`, `>`, quotes and `&` are kept as
   typed instead of being removed or encoded, category teaser and text and
-  filter descriptions stay HTML as before
-- Themes get categories, tag names and filter titles in the same
-  html-encoded form as before, no changes needed. Add-ons that read
-  `se_categories`, `se_tags`, `se_labels` or `se_filter` directly get raw
-  text now and must escape it on output
+  filter descriptions stay HTML as before. Teaser, text and price note of
+  posts and events are stored as the HTML of the editor (before: html-encoded
+  HTML); like before, they are not cleaned with HTMLPurifier
+- Themes get categories, tag names, filter titles, posts and events in the
+  same html-encoded form as before, no changes needed. `se_get_post_data()`,
+  `se_get_event_data()`, `se_get_post_entries()` and `se_get_event_entries()`
+  also still return the encoded form. Add-ons that read `se_categories`,
+  `se_tags`, `se_labels`, `se_filter`, `se_posts` or `se_events` directly get
+  raw text now and must escape it on output
+- Posts and events: the search (frontend, live search, ACP) finds texts with
+  `&`, `<`, `>` or quotes again
+- Link posts: the redirect to the link and to external downloads used the
+  encoded URL (`?a=1&amp;b=2`), the API returned link URLs encoded as well
+- Posts and events: the meta description taken from the teaser showed
+  entities as text (`&amp;` instead of `&`)
 - Product filters: a group or value keeps its URL slug as long as its title
   isn't changed. New slugs of filter groups are made from the plain title
   (`groesse` instead of `gr-ouml-szlig-e`)
@@ -41,7 +51,9 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   `insert()`/`update()` into the stored format of its type once the table is
   converted. New functions `se_esc()` (escape for HTML output),
   `se_clean_text()`, `se_field_clean()` and `se_register_field_types()` for
-  plugin tables
+  plugin tables. Field type `html_editor` for editor HTML that is stored
+  unchanged; `url` accepts addresses without a scheme (`www.example.com`) and
+  rejects other schemes than http(s), mailto and tel
 
 ## 2.4.1 - 2026-12-04 (Build 26-0243)
 

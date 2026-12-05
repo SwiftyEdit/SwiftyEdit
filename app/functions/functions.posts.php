@@ -217,6 +217,8 @@ function se_get_post_entries($start,$limit,$filter): array {
 	}
 
 	$entries = $db_posts->query($sql, $map)->fetchAll(PDO::FETCH_ASSOC);
+	// html-encoded like before raw data storage, see se_post_legacy_row()
+	$entries = array_map('se_post_legacy_row', $entries);
 
 	$sql_cnt = "SELECT count(*) AS 'A', (SELECT count(*) FROM se_posts $sql_filter) AS 'filter_posts',  (SELECT count(*) FROM se_posts WHERE post_type IN ('m','i','g','f','v','l') ) AS 'all_posts'";
 	$stat = $db_posts->query($sql_cnt, $map)->fetch(PDO::FETCH_ASSOC);
@@ -437,6 +439,8 @@ function se_get_event_entries($start,$limit,$filter) {
     }
 
     $entries = $db_posts->query($sql, $map)->fetchAll(PDO::FETCH_ASSOC);
+    // html-encoded like before raw data storage, see se_event_legacy_row()
+    $entries = array_map('se_event_legacy_row', $entries);
 
     $sql_cnt = "SELECT count(*) AS 'A', (SELECT count(*) FROM se_events $sql_filter) AS 'filter_events', (SELECT count(*) FROM se_events) AS 'all_events'";
     $stat = $db_posts->query($sql_cnt, $map)->fetch(PDO::FETCH_ASSOC);
@@ -450,6 +454,13 @@ function se_get_event_entries($start,$limit,$filter) {
 
 
 
+/**
+ * a post, its texts html-encoded like before raw data storage
+ * (see se_post_legacy_row()) - the ACP forms read the raw row instead
+ *
+ * @param mixed $id
+ * @return array|null
+ */
 function se_get_post_data($id) {
 	
 	global $db_posts;
@@ -458,11 +469,17 @@ function se_get_post_data($id) {
 		"post_id" => $id
 	]);
 	
-	return $post_data;
+	return is_array($post_data) ? se_post_legacy_row($post_data) : $post_data;
 }
 
 
-
+/**
+ * an event, its texts html-encoded like before raw data storage
+ * (see se_event_legacy_row()) - the ACP forms read the raw row instead
+ *
+ * @param mixed $id
+ * @return array|null
+ */
 function se_get_event_data($id) {
 
     global $db_posts;
@@ -471,7 +488,47 @@ function se_get_event_data($id) {
         "id" => $id
     ]);
 
-    return $data;
+    return is_array($data) ? se_event_legacy_row($data) : $data;
+}
+
+/**
+ * a row of se_posts in the stored format from before raw data storage: the
+ * handlers, themes and plugin hooks decode these values (htmlspecialchars_decode,
+ * text_parser ...). Rows of an unconverted table are returned unchanged.
+ * Transitional, remove in V3 together with the decoding.
+ *
+ * @param array $post
+ * @return array
+ */
+function se_post_legacy_row(array $post): array {
+	return se_db_legacy_row('se_posts', $post, [
+		'post_title' => 'chars', 'post_teaser' => 'chars', 'post_text' => 'chars',
+		'post_tags' => 'chars', 'post_link' => 'chars', 'post_link_text' => 'chars',
+		'post_video_url' => 'chars', 'post_author' => 'chars', 'post_source' => 'chars',
+		'post_rss_url' => 'chars', 'post_canonical_url' => 'chars',
+		'post_attachments' => 'chars', 'post_template_values' => 'chars',
+		'post_file_attachment' => 'chars', 'post_file_attachment_external' => 'chars',
+		'post_file_license' => 'chars', 'post_file_version' => 'chars',
+		'post_meta_title' => 'entities', 'post_meta_description' => 'entities'
+	]);
+}
+
+/**
+ * a row of se_events in the stored format from before raw data storage,
+ * see se_post_legacy_row()
+ *
+ * @param array $event
+ * @return array
+ */
+function se_event_legacy_row(array $event): array {
+	return se_db_legacy_row('se_events', $event, [
+		'title' => 'chars', 'teaser' => 'chars', 'text' => 'chars', 'tags' => 'chars',
+		'author' => 'chars', 'rss_url' => 'chars', 'canonical_url' => 'chars',
+		'template_values' => 'chars', 'event_zip' => 'chars', 'event_city' => 'chars',
+		'event_street' => 'chars', 'event_street_nbr' => 'chars',
+		'event_price_note' => 'chars', 'event_guestlist_limit' => 'chars',
+		'meta_title' => 'entities', 'meta_description' => 'entities'
+	]);
 }
 
 /**

@@ -151,15 +151,23 @@ if(isset($_POST['save_post'])) {
     // all columns of se_posts ($cols)
     require SE_ROOT.'install/contents/se_posts.php';
 
+    // raw text once se_posts is converted (the field types clean the values
+    // on write, see install/contents/se_posts.php), html-encoded before
+    $raw = se_db_is_raw('se_posts');
+
     /*
-     * every column is written: by default from the same-named POST field
-     * (html-encoded), a column without a POST field is stored empty -
-     * the columns built below overwrite their value
+     * every column is written: by default from the same-named POST field,
+     * a column without a POST field is stored empty - the columns built
+     * below overwrite their value
      */
     $values = [];
     foreach(array_keys($cols) as $col) {
         $posted = $_POST[$col] ?? '';
-        $values[$col] = is_string($posted) ? htmlspecialchars($posted, ENT_QUOTES) : '';
+        if(!is_string($posted)) {
+            $values[$col] = '';
+        } else {
+            $values[$col] = $raw ? $posted : htmlspecialchars($posted, ENT_QUOTES);
+        }
     }
 
     $values['post_lastedit'] = time();
@@ -269,11 +277,23 @@ if(isset($_POST['save_post'])) {
         $post_meta_title = $_POST['post_title'] ?? '';
     }
     $post_meta_description = $_POST['post_meta_description'] ?? '';
-    if($post_meta_description == '') {
-        $post_meta_description = strip_tags($_POST['post_teaser'] ?? '');
+    if($raw) {
+        // the teaser is HTML: its plain text, entities included (&amp; -> &)
+        if($post_meta_description == '') {
+            $post_meta_description = html_entity_decode(strip_tags($_POST['post_teaser'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+        $values['post_meta_title'] = se_clean_text($post_meta_title);
+        $values['post_meta_description'] = se_clean_text($post_meta_description);
+    } else {
+        if($post_meta_description == '') {
+            $post_meta_description = strip_tags($_POST['post_teaser'] ?? '');
+        }
+        $values['post_meta_title'] = se_return_clean_value($post_meta_title);
+        $values['post_meta_description'] = se_return_clean_value($post_meta_description);
     }
-    $values['post_meta_title'] = se_return_clean_value($post_meta_title);
-    $values['post_meta_description'] = se_return_clean_value($post_meta_description);
+
+    // se_log_content() decodes the label - the title html-encoded in both states
+    $log_title = se_esc(se_db_text('se_posts', $values['post_title']));
 
     // post_uuid is not part of the form: keep the existing one on update
     // (or generate one if it is missing), generate a new one for new posts
@@ -316,7 +336,7 @@ if(isset($_POST['save_post'])) {
             ]);
         }
 
-        se_log_content('create', 'post', $post_id, (string) $values['post_title']);
+        se_log_content('create', 'post', $post_id, $log_title);
         show_toast($lang['msg_success_new_record'],'success');
         header( "HX-Redirect: /admin/blog/edit/$post_id/");
     }
@@ -325,7 +345,7 @@ if(isset($_POST['save_post'])) {
         $db_posts->update("se_posts", $inputs, [
             "post_id" => $post_id
         ]);
-        se_log_content('update', 'post', $post_id, (string) $values['post_title']);
+        se_log_content('update', 'post', $post_id, $log_title);
         show_toast($lang['msg_success_db_changed'],'success');
     }
 
@@ -348,7 +368,8 @@ if(isset($_POST['save_post'])) {
 
     // send to rss feed - $values, "hide detail page" switches rss off
     if($values['post_rss'] == 'on' && $post_page_permalink != '') {
-        add_feed($values['post_title'], $_POST['post_teaser'] ?? '', (string) $values['post_rss_url'], "post_$post_id", "", $values['post_releasedate']);
+        // rss.php prints title and url as they are - html-encoded in both states
+        add_feed(se_esc(se_db_text('se_posts', $values['post_title'])), $_POST['post_teaser'] ?? '', se_esc(se_db_text('se_posts', $values['post_rss_url'])), "post_$post_id", "", $values['post_releasedate']);
     } else {
         // rss switched off: remove the entry from the feed
         $db_content->delete("se_feeds", [
