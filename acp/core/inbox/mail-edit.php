@@ -27,7 +27,7 @@ $mail = [
 if($message !== null) {
     $mail = [
         'id' => (int) $message['id'],
-        'subject' => html_entity_decode((string) $message['subject'], ENT_QUOTES, 'UTF-8'),
+        'subject' => se_db_text('se_mailbox', $message['subject']),
         'recipients' => (string) $message['recipients'],
         'sent' => ((int) $message['time_send'] > 0) ? se_format_datetime($message['time_send']) : ''
     ];

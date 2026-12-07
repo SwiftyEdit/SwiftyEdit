@@ -9,7 +9,8 @@ if(basename(__FILE__) == basename($_SERVER['PHP_SELF'])){
 
 /**
  * messages of the mailbox (/admin/inbox/mail/) - stored in se_mailbox (posts database)
- * subject: html-encoded (sanitizeUserInputs), content: html cleaned by se_purify_html(),
+ * subject: as typed (html-encoded before raw data storage, see se_db_text()),
+ * content: html cleaned by se_purify_html(),
  * recipients: 'all' (all verified users) or the id of a user group
  */
 
@@ -32,7 +33,10 @@ function se_inbox_write_message(array $data): int {
     $values = [
         "time_lastedit" => $time,
         "autor" => $_SESSION['user_nick'],
-        "subject" => sanitizeUserInputs((string) ($data['mail_subject'] ?? '')),
+        // raw data storage: the subject is stored as typed, the field type cleans it
+        "subject" => se_db_is_raw('se_mailbox')
+            ? (string) ($data['mail_subject'] ?? '')
+            : sanitizeUserInputs((string) ($data['mail_subject'] ?? '')),
         "content" => se_purify_html($data['mail_content'] ?? ''),
         "recipients" => $recipients
     ];
@@ -145,9 +149,9 @@ function se_inbox_send_message(int $id): ?array {
         return null;
     }
 
-    // the subject is stored html-encoded - fine for the html template, not for the mail header
-    $subject_html = (string) $message['subject'];
-    $subject = html_entity_decode($subject_html, ENT_QUOTES, 'UTF-8');
+    // plain text for the mail header, escaped for the html template
+    $subject = se_db_text('se_mailbox', $message['subject']);
+    $subject_html = se_esc($subject);
 
     // default template and footer of the theme (empty keys)
     $mail_tpl = se_build_html_file([

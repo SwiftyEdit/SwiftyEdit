@@ -264,7 +264,7 @@ if(isset($_GET['mail_log'])) {
         ];
     }
     echo $twig->render('inbox/mail-log.twig', [
-        'subject' => $decode($message['subject']),
+        'subject' => se_db_text('se_mailbox', $message['subject']),
         'entries' => $entries
     ]);
     exit;
