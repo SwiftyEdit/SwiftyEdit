@@ -368,8 +368,15 @@ if(isset($_POST['save_post'])) {
 
     // send to rss feed - $values, "hide detail page" switches rss off
     if($values['post_rss'] == 'on' && $post_page_permalink != '') {
-        // rss.php prints title and url as they are - html-encoded in both states
-        add_feed(se_esc(se_db_text('se_posts', $values['post_title'])), $_POST['post_teaser'] ?? '', se_esc(se_db_text('se_posts', $values['post_rss_url'])), "post_$post_id", "", $values['post_releasedate']);
+        // raw data storage: rss.php escapes title and url once se_feeds is converted,
+        // before that it prints them as they are (html-encoded)
+        $feed_title = se_db_text('se_posts', $values['post_title']);
+        $feed_url = se_db_text('se_posts', $values['post_rss_url']);
+        if(!se_db_is_raw('se_feeds')) {
+            $feed_title = se_esc($feed_title);
+            $feed_url = se_esc($feed_url);
+        }
+        add_feed($feed_title, $_POST['post_teaser'] ?? '', $feed_url, "post_$post_id", "", $values['post_releasedate']);
     } else {
         // rss switched off: remove the entry from the feed
         $db_content->delete("se_feeds", [

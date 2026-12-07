@@ -18,8 +18,8 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   in the page versions), products (all text fields, canonical/RSS/product
   URL), comments (name, mail, text), the media library (title, alt text,
   caption, keywords, link, credits, license, version, notes), price groups
-  (title, unit, unit content), user groups (name, description) and the
-  subjects of the mailbox store their
+  (title, unit, unit content), user groups (name, description), the
+  subjects of the mailbox and the RSS feed entries (title, link) store their
   texts as typed, no longer html-encoded. Escaping happens on output. The update converts the
   existing data once and saves a copy of the tables as JSON in
   `data/backups/` first. Characters like `<`, `>`, quotes and `&` are kept as
@@ -48,7 +48,7 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   navigation cache and the `page.deleted` hook. Add-ons that read
   `se_categories`, `se_tags`, `se_labels`, `se_filter`, `se_posts`,
   `se_events`, `se_snippets`, `se_pages`, `se_pages_cache`, `se_products`,
-  `se_comments`, `se_media`, `se_prices`, `se_groups` or `se_mailbox` directly get raw text now and must escape it on
+  `se_comments`, `se_media`, `se_prices`, `se_groups`, `se_mailbox` or `se_feeds` directly get raw text now and must escape it on
   output
 - Pages: the search (frontend, page list, ACP live search) finds titles and
   keywords with umlauts, `&` or quotes; the API returns the canonical URL and
@@ -70,6 +70,10 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 - Media library: `$`, `` ` ``, `{` and `}` in title, alt text and the other
   fields are kept (before: removed); the link only accepts http(s), mailto
   and tel; the image picker searches titles and keywords with `&` or quotes
+- RSS/Atom feed: a link with `&` is no longer encoded twice; a teaser
+  containing `]]>` no longer breaks the feed. On MySQL a second feed entry
+  failed (the id had no auto increment) and teasers longer than 255
+  characters were cut - the update fixes the table
 - User groups: the group form no longer shows the name and description
   html-encoded twice (saving it encoded them once more each time); pages
   restricted to a group with `&`, quotes or `<>` in its name match the group
