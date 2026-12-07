@@ -42,7 +42,9 @@ if(is_int($get_group_id)) {
         if($v == '') {
             continue;
         }
-        $$k = htmlentities(stripslashes($v), ENT_QUOTES, "UTF-8");
+        // printed raw by the form templates - escape the stored text once
+        $text = se_db_is_raw('se_groups') ? (string) $v : stripslashes((string) $v);
+        $$k = htmlentities(se_db_text('se_groups', $text), ENT_QUOTES, "UTF-8");
     }
 
     $array_group_user = explode(" ",$get_group['group_user']);

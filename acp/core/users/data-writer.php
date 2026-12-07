@@ -166,10 +166,16 @@ if(isset($_POST['save_user'])) {
 // save or update a group
 if(isset($_POST['save_user_group'])) {
 
-    $group_description = htmlentities(is_string($_POST['group_description'] ?? null) ? $_POST['group_description'] : '');
+    // raw data storage: the texts are stored as typed, the field types clean them
+    $raw = se_db_is_raw('se_groups');
+    $group_description = is_string($_POST['group_description'] ?? null) ? $_POST['group_description'] : '';
+    $group_name = is_string($_POST['group_name'] ?? null) ? $_POST['group_name'] : '';
+    if(!$raw) {
+        $group_description = htmlentities($group_description);
+        $group_name = sanitizeUserInputs($group_name);
+    }
 
     $group_user_str = '';
-    $group_name = sanitizeUserInputs($_POST['group_name']);
     $group_type = sanitizeUserInputs($_POST['group_type']);
 
     $group_user = $_POST['incUser'];
@@ -191,7 +197,7 @@ if(isset($_POST['save_user_group'])) {
         $data = $db_user->update("se_groups",$columns,["group_id" => $group_id]);
         if($data->rowCount()) {
             echo '<div class="alert alert-success">'.$lang['msg_success_db_changed'].'</div>';
-            record_log($_SESSION['user_nick'],"new user group $group_name",5);
+            record_log($_SESSION['user_nick'],"new user group ".se_esc(se_db_text('se_groups', $group_name)),5);
             header( "HX-Trigger: update_groups_list");
         }
 
@@ -200,7 +206,7 @@ if(isset($_POST['save_user_group'])) {
         $editgroup = $db_user->id();
         if($editgroup > 0) {
             echo '<div class="alert alert-success">'.$lang['msg_success_new_record'].'</div>';
-            record_log($_SESSION['user_nick'],"new user group $group_name",5);
+            record_log($_SESSION['user_nick'],"new user group ".se_esc(se_db_text('se_groups', $group_name)),5);
             header( "HX-Trigger: update_groups_list");
         }
     }

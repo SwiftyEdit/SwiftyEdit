@@ -17,7 +17,8 @@ function se_get_usergroups($type='all') {
         ]);
     }
 
-    return $user_groups;
+    // themes get the stored format from before raw data storage
+    return is_array($user_groups) ? array_map('se_usergroup_legacy_row', $user_groups) : $user_groups;
 }
 
 /**
@@ -33,7 +34,22 @@ function se_get_usergroup_by_id($id) {
         "group_id" => $id
     ]);
 
-    return $data;
+    return is_array($data) ? se_usergroup_legacy_row($data) : $data;
+}
+
+/**
+ * A user group row in the format it was stored in before raw data storage
+ * (name html-encoded, description with htmlentities), for themes and add-ons.
+ * Unchanged while the table is not converted yet.
+ *
+ * @param array $group
+ * @return array
+ */
+function se_usergroup_legacy_row(array $group): array {
+    return se_db_legacy_row('se_groups', $group, [
+        'group_name' => 'chars',
+        'group_description' => 'entities'
+    ]);
 }
 
 /**

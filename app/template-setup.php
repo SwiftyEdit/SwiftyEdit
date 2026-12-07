@@ -544,7 +544,8 @@ if(($page_status == "private") AND ($session_user_class != "administrator")) {
  * -> access for administrators
  */
 if(isset($page_usergroup) AND $page_usergroup != "") {
-    $arr_checked_groups = explode("<|-|>",$page_usergroup);
+    // the page form stores the group names comma separated
+    $arr_checked_groups = explode(",",$page_usergroup);
     $is_user_in_group = [];
 
     for($i=0;$i<count($arr_checked_groups);$i++) {

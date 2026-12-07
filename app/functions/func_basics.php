@@ -11,13 +11,21 @@ function is_user_in_group(mixed $user_id, string $user_group): string {
 
 	global $db_user;
 	
+	// guests have no user id - they are in no group
+	$user_id = is_scalar($user_id) ? trim((string) $user_id) : '';
+	if($user_id === '') {
+		return "false";
+	}
+
 	$result = $db_user->get("se_groups", ["group_name","group_user"], [
 			"group_name" => $user_group
 	]);
-	  
-	$arr_users = explode(" ", $result['group_user']);
 
-	if(in_array($user_id,$arr_users)) {
+	// a group that does not exist (deleted, renamed) has no members;
+	// empty entries must not match, the ids are compared as strings
+	$arr_users = array_filter(explode(" ", (string) ($result['group_user'] ?? '')), fn($id) => $id !== '');
+
+	if(in_array($user_id, $arr_users, true)) {
 		$in_group = "true";
 	} else {
 		$in_group = "false";

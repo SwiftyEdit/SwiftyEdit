@@ -42,7 +42,8 @@ $columns = array(
 	"page_psw" => ['sql' => "VARCHAR(255) NOT NULL DEFAULT ''", 'type' => 'raw'],
 	"page_title" => ['sql' => "VARCHAR(255) NOT NULL DEFAULT ''", 'type' => 'text'],
 	"page_status" => ['sql' => "VARCHAR(50) NOT NULL DEFAULT ''", 'type' => 'text'],
-	"page_usergroup" => ['sql' => "VARCHAR(50) NOT NULL DEFAULT ''", 'type' => 'text'],
+	// comma separated names of user groups (se_groups.group_name, up to 50 characters each)
+	"page_usergroup" => ['sql' => "VARCHAR(1000) NOT NULL DEFAULT ''", 'type' => 'text'],
 	// page_content: always final HTML, read directly by the frontend - either
 	// legacy content, or (for a content-format editor page) the plugin's
 	// rendered output, frozen once at save time by se_freeze_editor_content()

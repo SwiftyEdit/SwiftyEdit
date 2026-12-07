@@ -17,8 +17,8 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   link name, meta data, classes, canonical URL, thumbnails, theme fields - also
   in the page versions), products (all text fields, canonical/RSS/product
   URL), comments (name, mail, text), the media library (title, alt text,
-  caption, keywords, link, credits, license, version, notes) and price groups
-  (title, unit, unit content) store their
+  caption, keywords, link, credits, license, version, notes), price groups
+  (title, unit, unit content) and user groups (name, description) store their
   texts as typed, no longer html-encoded. Escaping happens on output. The update converts the
   existing data once and saves a copy of the tables as JSON in
   `data/backups/` first. Characters like `<`, `>`, quotes and `&` are kept as
@@ -32,7 +32,7 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   Page permalinks, short links, redirects, funnel URIs and translation URLs
   and the slugs and translation URLs of products stay as they are for now
 - Themes get categories, tag names, filter titles, posts, events, snippets,
-  features, options, pages, products, comments, media and price groups in the same html-encoded form as before, no
+  features, options, pages, products, comments, media, price groups and user groups in the same html-encoded form as before, no
   changes needed (also `page-values.php` of a theme in the page form).
   `se_get_post_data()`, `se_get_event_data()`, `se_get_post_entries()`,
   `se_get_event_entries()`, `se_get_snippet()`, `se_get_posts_features()`,
@@ -41,12 +41,13 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   `se_get_product_data_by_slug()`, `se_get_product_variants()`,
   `se_search_products()`, `se_get_comments()`, `se_get_comment()`,
   `se_get_media_data()`, `se_get_media_data_by_id()`, `se_get_price_groups()`,
-  `se_get_price_group_data()` and the `[image]`/`[file]`
+  `se_get_price_group_data()`, `se_get_usergroups()`,
+  `se_get_usergroup_by_id()` and the `[image]`/`[file]`
   shortcodes also still return the encoded form (comments with `<br />`), like the
   navigation cache and the `page.deleted` hook. Add-ons that read
   `se_categories`, `se_tags`, `se_labels`, `se_filter`, `se_posts`,
   `se_events`, `se_snippets`, `se_pages`, `se_pages_cache`, `se_products`,
-  `se_comments`, `se_media` or `se_prices` directly get raw text now and must escape it on
+  `se_comments`, `se_media`, `se_prices` or `se_groups` directly get raw text now and must escape it on
   output
 - Pages: the search (frontend, page list, ACP live search) finds titles and
   keywords with umlauts, `&` or quotes; the API returns the canonical URL and
@@ -68,6 +69,18 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 - Media library: `$`, `` ` ``, `{` and `}` in title, alt text and the other
   fields are kept (before: removed); the link only accepts http(s), mailto
   and tel; the image picker searches titles and keywords with `&` or quotes
+- User groups: the group form no longer shows the name and description
+  html-encoded twice (saving it encoded them once more each time); pages
+  restricted to a group with `&`, quotes or `<>` in its name match the group
+  again
+- Pages restricted to user groups: visitors who are not logged in could see
+  a page whose group no longer exists (deleted or renamed) and every page
+  restricted to more than one group - members of those groups got "no
+  access" instead. The group check now reads the stored list of groups
+  correctly and only lets logged-in members of an existing group through.
+  The list of groups of a page can now hold up to 1000 characters (before:
+  50, a second group name was cut off) - on MySQL the update widens the
+  column
 - Pages: saving a page in an older installation no longer copies the former
   column `page_addon_string` into the page versions (logged as an unknown
   column, in development mode the save failed)

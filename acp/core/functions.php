@@ -214,8 +214,9 @@ function get_all_groups() {
 	$groups = $db_user->select("se_groups", "*", [
 	    "ORDER" => ["group_id" => "ASC"]
 	]);
-	
-	return $groups;
+
+	// the stored format from before raw data storage, the callers expect it
+	return is_array($groups) ? array_map('se_usergroup_legacy_row', $groups) : $groups;
 }
 
 

@@ -42,7 +42,8 @@ $columns = array(
 	"page_psw" => ['sql' => "VARCHAR(255) NOT NULL DEFAULT ''", 'type' => 'raw'],
 	"page_title" => ['sql' => "VARCHAR(255) NOT NULL DEFAULT ''", 'type' => 'text'],
 	"page_status" => ['sql' => "VARCHAR(50) NOT NULL DEFAULT ''", 'type' => 'text'],
-	"page_usergroup" => ['sql' => "VARCHAR(50) NOT NULL DEFAULT ''", 'type' => 'text'],
+	// comma separated names of user groups (se_groups.group_name, up to 50 characters each)
+	"page_usergroup" => ['sql' => "VARCHAR(1000) NOT NULL DEFAULT ''", 'type' => 'text'],
 	"page_content" => ['sql' => "LONGTEXT NOT NULL DEFAULT ''", 'type' => 'html_editor'],
 	"page_content_source" => ['sql' => "LONGTEXT NOT NULL DEFAULT ''", 'type' => 'raw'],
 	"page_sort" => ['sql' => "VARCHAR(50) NOT NULL DEFAULT ''", 'type' => 'text'],
