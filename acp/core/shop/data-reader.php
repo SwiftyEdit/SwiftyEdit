@@ -567,6 +567,10 @@ if($_REQUEST['action'] == 'list_orders') {
         "id[>]" => 0
     ];
     foreach(array_values(array_filter(explode(" ", $_SESSION['orders_text_filter'] ?? ''))) as $i => $keyword) {
+        // the keywords are html-encoded (sanitizeUserInputs), a converted table holds raw text
+        if(se_db_is_raw('se_orders')) {
+            $keyword = htmlspecialchars_decode($keyword, ENT_QUOTES);
+        }
         $db_where["OR #search$i"] = array_fill_keys(array_map(static fn($column) => $column.'[~]', $search_columns), "%$keyword%");
     }
 
@@ -581,6 +585,7 @@ if($_REQUEST['action'] == 'list_orders') {
 
     $orders = [];
     foreach($orders_data as $order) {
+        $order = se_order_legacy_row($order);
         $orders[] = [
             'id' => (int) $order['id'],
             'time' => se_format_datetime($order['order_time']),

@@ -868,8 +868,10 @@ function se_send_order_status($recipient,$order,$reason): int|string {
         $salutation = se_get_snippet("mail_salutation_order_changed",$languagePack,"content");
     }
 
-    $order_invoice_address = html_entity_decode($this_order['order_invoice_address']);
-    $order_shipping_address = html_entity_decode($this_order['order_shipping_address']);
+    // html already - escaped address lines joined with <br> (se_order_legacy_row()),
+    // decoding them would turn escaped markup into active html in the mail
+    $order_invoice_address = $this_order['order_invoice_address'];
+    $order_shipping_address = $this_order['order_shipping_address'];
 
     $mail_data['body_tpl'] = 'send-order-status.tpl';
     $mail_data['subject'] = $subject;

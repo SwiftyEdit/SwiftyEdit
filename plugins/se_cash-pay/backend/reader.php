@@ -11,6 +11,8 @@ if(($_GET['show'] ?? '') == 'cash') {
         "ORDER" => ["order_time" => "DESC"],
         "LIMIT" => 5
     ]);
+    // addresses as html (escaped lines joined with <br>), like before raw data storage
+    $get_orders = array_map('se_order_legacy_row', is_array($get_orders) ? $get_orders : []);
 
     $cnt_orders = $db_content->count("se_orders", [
         "order_payment_type" => "se_cash-pay"

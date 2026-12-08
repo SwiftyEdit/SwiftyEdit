@@ -1582,7 +1582,7 @@ function se_add_to_cart() {
 		$cart_product_tax = $se_settings['posts_products_tax_alt2'];
 	}
 	
-	$db_content->insert("se_carts", [
+	$db_content->insert("se_carts", se_cart_values_raw([
 		"cart_time" =>  $cart_time,
 		"cart_user_hash" =>  $cart_user_hash,
 		"cart_user_id" =>  $cart_user_id,
@@ -1598,7 +1598,7 @@ function se_add_to_cart() {
         "cart_product_options_comment" =>  $cart_product_options_comment,
 		"cart_product_number" =>  $cart_product_number,
 		"cart_status" =>  $cart_status
-	]);
+	]));
 
 	$insert_id = $db_content->id();
 
@@ -1662,7 +1662,7 @@ function se_insert_cart_addon_line(int $parent_cart_id, array $addon_item, int $
         $addon_tax = $se_settings['posts_products_tax_alt2'];
     }
 
-    $db_content->insert("se_carts", [
+    $db_content->insert("se_carts", se_cart_values_raw([
         "cart_time" =>  time(),
         "cart_user_hash" =>  $cart_user_hash,
         "cart_user_id" =>  $cart_user_id,
@@ -1678,7 +1678,7 @@ function se_insert_cart_addon_line(int $parent_cart_id, array $addon_item, int $
         "cart_product_options_comment" =>  $option_comment,
         "cart_product_number" =>  $addon_item['product_number'],
         "cart_status" =>  'progress'
-    ]);
+    ]));
 }
 
 /**
@@ -1857,7 +1857,8 @@ function se_return_my_cart() {
 		]);
 	}
 
-	return $items;
+	// checkout and mini cart expect the encoded texts (se_cart_legacy_row())
+	return array_map('se_cart_legacy_row', is_array($items) ? $items : []);
 }
 
 /**
@@ -2073,6 +2074,114 @@ function se_reformat_payment_costs($amount) {
 
 
 /**
+ * Apply a function to the text fields of the ordered products (the JSON in
+ * se_orders.order_products): title, product number, options comment and its
+ * label. The options stay as they are - html built by
+ * se_build_cart_option_string() from the allowed values.
+ *
+ * Returns the JSON unchanged if nothing changed (or it isn't valid JSON).
+ *
+ * @param string $json
+ * @param callable $convert string => string
+ * @return string
+ */
+function se_order_products_map(string $json, callable $convert): string {
+
+    $items = json_decode($json, true);
+    if(!is_array($items)) {
+        return $json;
+    }
+
+    $changed = $items;
+    foreach($changed as $key => $item) {
+        if(!is_array($item)) {
+            continue;
+        }
+        foreach(['title', 'product_number', 'options_comment', 'options_comment_label'] as $field) {
+            if(isset($item[$field]) && is_string($item[$field])) {
+                $changed[$key][$field] = $convert($item[$field]);
+            }
+        }
+    }
+
+    if($changed === $items) {
+        return $json;
+    }
+
+    // same flags as app/handlers/checkout-send-order.php
+    $encoded = json_encode($changed, JSON_FORCE_OBJECT);
+    return $encoded === false ? $json : $encoded;
+}
+
+/**
+ * An order row in the format it was stored in before raw data storage, for
+ * themes, mails and payment plugins: addresses as html (escaped lines joined
+ * with <br>), product texts and comments html-encoded.
+ * Unchanged while the table is not converted yet.
+ *
+ * @param array $order
+ * @return array
+ */
+function se_order_legacy_row(array $order): array {
+
+    if(!se_db_is_raw('se_orders')) {
+        return $order;
+    }
+
+    foreach(['order_invoice_address', 'order_shipping_address'] as $column) {
+        if(isset($order[$column]) && is_string($order[$column])) {
+            $lines = array_map(static fn($line) => htmlspecialchars($line, ENT_QUOTES, 'UTF-8'), explode("\n", $order[$column]));
+            $order[$column] = implode('<br>', $lines);
+        }
+    }
+
+    if(isset($order['order_products']) && is_string($order['order_products'])) {
+        $order['order_products'] = se_order_products_map($order['order_products'], static fn($value) => htmlspecialchars($value, ENT_QUOTES, 'UTF-8'));
+    }
+
+    return se_db_legacy_row('se_orders', $order, [
+        'order_user_comment' => 'chars',
+        'order_admin_comment' => 'chars'
+    ]);
+}
+
+/**
+ * A cart row in the format it was stored in before raw data storage (title,
+ * product number and options comment html-encoded), for the checkout, the
+ * mini cart and themes. Unchanged while the table is not converted yet.
+ *
+ * @param array $item
+ * @return array
+ */
+function se_cart_legacy_row(array $item): array {
+    return se_db_legacy_row('se_carts', $item, [
+        'cart_product_title' => 'chars',
+        'cart_product_number' => 'chars',
+        'cart_product_options_comment' => 'chars'
+    ]);
+}
+
+/**
+ * The text values of a new cart line as raw text, once se_carts is converted.
+ * They come html-encoded: title and product number from the legacy product
+ * view (se_get_product_data()), the comment from clean_visitors_input().
+ *
+ * @param array $values insert values for se_carts
+ * @return array
+ */
+function se_cart_values_raw(array $values): array {
+    if(!se_db_is_raw('se_carts')) {
+        return $values;
+    }
+    foreach(['cart_product_title', 'cart_product_number', 'cart_product_options_comment'] as $column) {
+        if(isset($values[$column]) && is_string($values[$column])) {
+            $values[$column] = htmlspecialchars_decode($values[$column], ENT_QUOTES);
+        }
+    }
+    return $values;
+}
+
+/**
  * client send an order
  * $data (array)
  * return row_id
@@ -2099,7 +2208,21 @@ function se_send_order($data) {
 	$order_payment_type = $data['order_payment_type'];
 	$order_payment_costs = $data['order_payment_costs'];
     $order_comment = clean_visitors_input($data['order_comment']);
-	
+
+    // callers hand over the html format of the checkout (addresses joined
+    // with <br>, encoded texts) - a converted table stores raw text, one
+    // address line per row (se_order_legacy_row() builds the html again)
+    if(se_db_is_raw('se_orders')) {
+        $address_text = static function(string $address): string {
+            $lines = preg_split('/<br\s*\/?>/i', $address) ?: [];
+            return implode("\n", array_map(static fn($line) => htmlspecialchars_decode(trim($line), ENT_QUOTES), $lines));
+        };
+        $order_shipping_address = $address_text((string) $order_shipping_address);
+        $order_invoice_address = $address_text((string) $order_invoice_address);
+        $order_products = se_order_products_map((string) $order_products, static fn($value) => htmlspecialchars_decode($value, ENT_QUOTES));
+        $order_comment = htmlspecialchars_decode((string) $order_comment, ENT_QUOTES);
+    }
+
 	$db_content->insert("se_orders", [
 		"uuid" => se_generate_uuid(),
 		"user_id" => $user_id !== null ? (int) $user_id : null,
@@ -2162,7 +2285,7 @@ function se_update_order_payment_status(int $order_id, int $status, string $trig
 	if ($status === 2 && !$was_paid) {
 		se_do_global_hook('order.paid', [
 			'order_id'     => $order_id,
-			'order'        => $order,
+			'order'        => se_order_legacy_row($order),
 			'triggered_by' => $triggered_by,
 		]);
 	}
@@ -2299,6 +2422,10 @@ function se_get_orders($user, $filter, $sort, $start=0, $limit=10) {
 		return [];
 	}
 
+	foreach($orders as $key => $order) {
+		$orders[$key] = se_order_legacy_row($order);
+	}
+
 	return $orders;
 }
 
@@ -2316,7 +2443,7 @@ function se_get_order_details($id) {
 		"id" => $id
 	]);
 
-	return $order;
+	return is_array($order) ? se_order_legacy_row($order) : $order;
 }
 
 /**
@@ -2342,7 +2469,7 @@ function se_get_owned_order($order_nbr, $user_id) {
 		"user_id"   => $user_id
 	]);
 
-	return is_array($order) ? $order : null;
+	return is_array($order) ? se_order_legacy_row($order) : null;
 }
 
 /**
@@ -2396,7 +2523,7 @@ function se_get_order_by_nbr_and_mail($order_nbr, $mail) {
 		return null;
 	}
 
-	return $order;
+	return se_order_legacy_row($order);
 }
 
 /**
