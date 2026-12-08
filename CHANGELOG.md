@@ -8,7 +8,7 @@ Versions are identified by version number and build (see `version.json`).
 Security fixes are listed in the release they ship with, not in advance.
 See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
-## 2.4.1 - 2026-12-04 (Build 26-0243)
+## 2.4.1 - 2026-12-08 (Build 26-0244)
 
 - Product editor: a warning below the slug field shows other products that use
   the same slug in the same language (the shop can only show one of them under
@@ -19,6 +19,16 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   products of different families with the same slug in the same language.
   Variants with the slug of their main product and the same slug in another
   language are no longer listed
+- Product page of a main product: themes get the lowest price of the whole
+  product family, also when all prices are the same, e.g. to show it as main
+  price when the main product itself can't be bought. New variables
+  `$product_lowest_price_tag` (formatted like `$product_price_tag`),
+  `$product_lowest_amount`, `$product_lowest_unit` and
+  `$product_price_is_from` (the family has more than one price);
+  `$product_lowest_price_net` and `$product_lowest_price_gross` are now
+  always set on main product pages. Custom themes that show a "from" price
+  with `{if $product_lowest_price_gross}` should check
+  `{if $product_price_is_from}` instead
 
 ## 2.4.0 - 2026-12-04 (Build 26-0242)
 
@@ -73,16 +83,6 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   longer counts its own price fields towards the lowest price. New function
   `se_get_product_price_range()`, `se_get_product_price_tag()` also returns
   `product_amount` and `product_unit`
-- Product page of a main product: themes get the lowest price of the whole
-  product family, also when all prices are the same, e.g. to show it as main
-  price when the main product itself can't be bought. New variables
-  `$product_lowest_price_tag` (formatted like `$product_price_tag`),
-  `$product_lowest_amount`, `$product_lowest_unit` and
-  `$product_price_is_from` (the family has more than one price);
-  `$product_lowest_price_net` and `$product_lowest_price_gross` are now
-  always set on main product pages. Custom themes that show a "from" price
-  with `{if $product_lowest_price_gross}` should check
-  `{if $product_price_is_from}` instead
 - Search: the arrow keys move between the search field and the results,
   Escape goes back to the field. The dropdown on the search page closes on a
   click outside of it. A query that is too short shows a message on the
