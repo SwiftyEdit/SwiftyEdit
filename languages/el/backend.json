@@ -618,6 +618,8 @@
   "msg.info.gallery_upload": "Πρέπει να αποθηκεύσετε τη συλλογή για να μπορέσετε να ανεβάσετε φωτογραφίες",
   "msg.info.user_exists": "Αυτός ο χρήστης υπάρχει ήδη",
   "msg.info.usermail_exists": "Αυτή η διεύθυνση ηλεκτρονικού ταχυδρομείου υπάρχει ήδη",
+  "msg.info.slug_in_use": "This slug is already used by another product in this language. The shop can only show one of them under this URL:",
+  "msg.info.slug_in_use_variant": "If you save this copy as a variant, it shares the slug with its main product - that is intended.",
   "msg.info.settings.use_smtp": "Για να χρησιμοποιήσετε το SMTP, πρέπει να δημιουργήσετε ένα αρχείο <code>config_smtp.php</code> στο φάκελο <code>/content/</code>.",
   "msg.info.delete_custom_fields": "Αν διαγράψετε ένα πεδίο, τα δεδομένα που περιέχει (μέσα σε όλες τις σελίδες) θα χαθούν αμετάκλητα.",
   "msg.info.danger_zone": "Only upload files if you are sure that they do not contain malicious code",
