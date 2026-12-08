@@ -53,6 +53,30 @@ function se_usergroup_legacy_row(array $group): array {
 }
 
 /**
+ * A user row with names and addresses html-encoded like the profile forms
+ * stored them before raw data storage - for themes and the checkout, which
+ * copies the address into the order (se_orders still holds encoded text).
+ * E-mail addresses stay raw, they are used for sending.
+ * Unchanged while the table is not converted yet.
+ *
+ * @param array $user
+ * @return array
+ */
+function se_user_legacy_row(array $user): array {
+    $columns = [
+        'user_url', 'user_tel', 'user_fax', 'user_firstname', 'user_lastname',
+        'user_company', 'user_street', 'user_street_nbr', 'user_zip', 'user_city',
+        'user_public_profile',
+        'ba_firstname', 'ba_lastname', 'ba_company', 'ba_tax_id_number',
+        'ba_tax_number', 'ba_country', 'ba_state', 'ba_street', 'ba_street_nbr',
+        'ba_zip', 'ba_city',
+        'sa_firstname', 'sa_lastname', 'sa_company', 'sa_country', 'sa_state',
+        'sa_street', 'sa_street_nbr', 'sa_zip', 'sa_city'
+    ];
+    return se_db_legacy_row('se_user', $user, array_fill_keys($columns, 'chars'));
+}
+
+/**
  * @param integer $id
  * @return array|null user data, null if there is no such user
  */
@@ -534,7 +558,7 @@ function get_my_userdata() {
         ]);
 
         if ($user_data) {
-            return $user_data;
+            return se_user_legacy_row($user_data);
         }
     }
 

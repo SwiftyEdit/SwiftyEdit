@@ -224,6 +224,29 @@ function se_sanitize_fields(array $fields, ?array $source = null): array {
 }
 
 /**
+ * Read a fixed list of fields from user input (default $_POST) as typed, for
+ * tables that store raw text (see se_db_is_raw()) - the field types clean the
+ * values on write, escaping happens on output. Missing fields and non-string
+ * values become an empty string.
+ *
+ * @param array $fields field names
+ * @param array|null $source defaults to $_POST
+ * @return array<string, string>
+ */
+function se_raw_fields(array $fields, ?array $source = null): array {
+
+	$source = $source ?? $_POST;
+	$data = [];
+
+	foreach ($fields as $field) {
+		$value = $source[$field] ?? '';
+		$data[$field] = is_string($value) ? trim($value) : '';
+	}
+
+	return $data;
+}
+
+/**
  * Clean HTML from a WYSIWYG field with HTMLPurifier - removes scripts,
  * event handlers, javascript: links and other active content, keeps the
  * usual formatting (links, images, tables, inline styles, ids, classes).

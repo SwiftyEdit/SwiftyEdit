@@ -160,11 +160,12 @@ if (strlen($q) >= 2) {
                 "user_class[!]" => "deleted",
                 "user_class" => null
             ],
+            // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
             "OR #search" => [
                 "user_nick[~]" => $like,
-                "user_mail[~]" => $like,
-                "user_firstname[~]" => $like,
-                "user_lastname[~]" => $like,
+                "user_mail[~]" => se_db_is_raw('se_user') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
+                "user_firstname[~]" => se_db_is_raw('se_user') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
+                "user_lastname[~]" => se_db_is_raw('se_user') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
             ],
             "LIMIT" => $limit
         ]);
@@ -172,7 +173,7 @@ if (strlen($q) >= 2) {
         if (!empty($users)) {
             $items = [];
             foreach ($users as $user) {
-                $display_name = trim($user['user_firstname'].' '.$user['user_lastname']);
+                $display_name = trim(se_db_text('se_user', $user['user_firstname']).' '.se_db_text('se_user', $user['user_lastname']));
                 $items[] = [
                     'label' => $display_name !== '' ? $display_name.' ('.$user['user_nick'].')' : $user['user_nick'],
                     'form_action' => '/admin/users/edit/',

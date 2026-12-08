@@ -38,11 +38,15 @@ if(is_int($get_user_id)) {
         return;
     }
 
+    // raw text once se_user is converted - older rows hold html-encoded text,
+    // se_db_text() decodes it, so the form shows the text as typed
+    $is_raw = se_db_is_raw('se_user');
     foreach($get_user as $k => $v) {
         if($v == '') {
             continue;
         }
-        $$k = htmlentities(stripslashes($v), ENT_QUOTES, "UTF-8");
+        $text = $is_raw ? (string) $v : stripslashes((string) $v);
+        $$k = htmlentities(se_db_text('se_user', $text), ENT_QUOTES, "UTF-8");
     }
 
 } else {

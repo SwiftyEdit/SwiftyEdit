@@ -118,7 +118,7 @@ foreach ($users as $user) {
 
     $form_tpl .= '<tr>';
     $form_tpl .= '<td>'.se_print_form_input($checkbox).'</td>';
-    $form_tpl .= '<td>'.$user_firstname.' '.$user_lastname.'</td>';
+    $form_tpl .= '<td>'.se_esc(se_db_text('se_user', $user_firstname).' '.se_db_text('se_user', $user_lastname)).'</td>';
     $form_tpl .= '</tr>';
 }
 $form_tpl .= '</table>';
