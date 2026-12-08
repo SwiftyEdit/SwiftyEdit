@@ -48,7 +48,8 @@ if(substr("$mod_slug", -5) == '.html') {
     $display_mode = 'show_event';
 }
 
-$all_categories = se_get_categories();
+// html-encoded like before raw data storage, the theme prints them as they are
+$all_categories = array_map('se_category_for_theme', se_get_categories());
 $array_mod_slug = explode("/", $mod_slug);
 $array_mod_slug[1] = $array_mod_slug[1] ?? '';
 $array_mod_slug[2] = $array_mod_slug[2] ?? '';

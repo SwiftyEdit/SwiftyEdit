@@ -16,8 +16,15 @@
 
 $list_writer_uri = '/admin-xhr/inbox/write/';
 
-// text fields are stored html-encoded (sanitizeUserInputs), Twig escapes on output
+// search strings and mails are stored html-encoded (sanitizeUserInputs), Twig escapes on output
 $decode = static fn($value): string => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
+
+// comments are raw text once se_comments is converted - before, they were
+// html-encoded and the frontend added <br /> to the line breaks (nl2br)
+$raw_comments = se_db_is_raw('se_comments');
+$comment_text = static fn($value): string => $raw_comments
+    ? (string) $value
+    : $decode(preg_replace('#<br />(?=\r\n|\n\r|\n|\r)#', '', (string) $value));
 
 $action = $_REQUEST['action'] ?? '';
 
@@ -49,6 +56,10 @@ if($action == 'list_comments') {
     // search: every keyword has to be part of the author, the mail or the text
     $search = array_values(array_filter(explode(" ", $_SESSION['comments_text_filter'] ?? '')));
     foreach($search as $i => $keyword) {
+        // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
+        if($raw_comments) {
+            $keyword = htmlspecialchars_decode($keyword, ENT_QUOTES);
+        }
         $db_where["OR #search$i"] = [
             "comment_author[~]" => "%$keyword%",
             "comment_author_mail[~]" => "%$keyword%",
@@ -86,15 +97,16 @@ if($action == 'list_comments') {
         $comments[] = [
             'id' => (int) $comment['comment_id'],
             'time' => se_format_datetime($comment['comment_time']),
-            'author' => $decode($comment['comment_author']),
-            'mail' => $decode($comment['comment_author_mail']),
-            'text' => $decode($comment['comment_text']),
+            'author' => se_db_text('se_comments', $comment['comment_author']),
+            'mail' => se_db_text('se_comments', $comment['comment_author_mail']),
+            'text' => $comment_text($comment['comment_text']),
             // 1 = waiting for an administrator, 2 = shown
             'approved' => ((int) $comment['comment_status'] !== 1),
             'parent_id' => (int) $comment['comment_parent_id'],
             'relation' => [
                 'type' => $relation_labels[$type],
-                'title' => $decode($titles[$type][(int) $comment['comment_relation_id']] ?? '')
+                // raw text once the table is converted, html-encoded before
+                'title' => se_db_text(['p' => 'se_pages', 'b' => 'se_posts', 'c' => 'se_products'][$type] ?? '', $titles[$type][(int) $comment['comment_relation_id']] ?? '')
             ]
         ];
     }
@@ -115,7 +127,7 @@ if($action == 'list_comments') {
  * @param array $relations list of [type, id]
  * @return array "type:id" => decoded title
  */
-$vote_relation_titles = static function(array $relations) use ($db_content, $db_posts, $decode): array {
+$vote_relation_titles = static function(array $relations) use ($db_content, $db_posts): array {
     $ids = ['p' => [], 'b' => [], 'e' => [], 's' => []];
     foreach($relations as [$type, $id]) {
         if(isset($ids[$type])) {
@@ -134,7 +146,8 @@ $vote_relation_titles = static function(array $relations) use ($db_content, $db_
             continue;
         }
         foreach($db->select($table, [$id_column, $title_column], [$id_column => array_unique($ids[$type])]) as $row) {
-            $titles[$type.':'.$row[$id_column]] = $decode($row[$title_column]);
+            // raw text once the table is converted, html-encoded before
+            $titles[$type.':'.$row[$id_column]] = se_db_text($table, $row[$title_column]);
         }
     }
     return $titles;
@@ -251,7 +264,7 @@ if(isset($_GET['mail_log'])) {
         ];
     }
     echo $twig->render('inbox/mail-log.twig', [
-        'subject' => $decode($message['subject']),
+        'subject' => se_db_text('se_mailbox', $message['subject']),
         'entries' => $entries
     ]);
     exit;
@@ -271,9 +284,9 @@ if(isset($_REQUEST['open_comment'])) {
     echo $twig->render('inbox/comment-modal.twig', [
         'comment' => [
             'id' => (int) $get_comment['comment_id'],
-            'author' => $decode($get_comment['comment_author']),
-            'mail' => $decode($get_comment['comment_author_mail']),
-            'text' => $decode($get_comment['comment_text'])
+            'author' => se_db_text('se_comments', $get_comment['comment_author']),
+            'mail' => se_db_text('se_comments', $get_comment['comment_author_mail']),
+            'text' => $comment_text($get_comment['comment_text'])
         ],
         'writer_uri' => $list_writer_uri
     ]);

@@ -12,7 +12,7 @@
             {foreach $picker_lists as $list}
                 <label class="list-group-item d-flex align-items-center gap-2">
                     <input type="radio" class="form-check-input flex-shrink-0" name="wishlist_id" value="{$list.id}" {if $list@first}checked{/if}>
-                    <span class="flex-grow-1">{$list.name} <small class="text-muted">({$list.item_count} {$lang_label_wishlist_item_count})</small></span>
+                    <span class="flex-grow-1">{$list.name|escape} <small class="text-muted">({$list.item_count} {$lang_label_wishlist_item_count})</small></span>
                 </label>
             {/foreach}
         </div>

@@ -26,14 +26,14 @@ if(is_numeric($last_segment)) {
 }
 
 /*
- * the form helpers print the values as they are: the title is stored
- * html-encoded (se_return_clean_value) and is passed unchanged, the text is
- * stored as html and is escaped for the textarea
+ * the form helpers print the values as they are: the title is escaped (raw
+ * once the table is converted, html-encoded before), the text is stored as
+ * html and is escaped for the textarea
  */
 $inputs = [
     'title' => se_print_form_input([
         "input_name" => "feature_title",
-        "input_value" => $feature['snippet_title'] ?? '',
+        "input_value" => se_esc(se_db_text('se_snippets', $feature['snippet_title'] ?? '')),
         "label" => $lang['label_title'],
         "type" => "text"
     ]),
@@ -57,7 +57,7 @@ $inputs['language'] = se_print_language_select('feature_lang', (string) ($featur
 
 // header card above the form (components/edit-header.twig)
 $header = [
-    'title' => html_entity_decode((string) ($feature['snippet_title'] ?? ''), ENT_QUOTES, 'UTF-8'),
+    'title' => se_db_text('se_snippets', $feature['snippet_title'] ?? ''),
     'language' => (string) ($feature['snippet_lang'] ?? '')
 ];
 

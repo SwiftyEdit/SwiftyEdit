@@ -214,8 +214,9 @@ function get_all_groups() {
 	$groups = $db_user->select("se_groups", "*", [
 	    "ORDER" => ["group_id" => "ASC"]
 	]);
-	
-	return $groups;
+
+	// the stored format from before raw data storage, the callers expect it
+	return is_array($groups) ? array_map('se_usergroup_legacy_row', $groups) : $groups;
 }
 
 
@@ -851,16 +852,22 @@ function se_write_media_data($data) {
         $lastedit = $data['lastedit'];
     }
 	
-	$title = se_return_clean_value($data['title']);
-	$notes = se_return_clean_value($data['notes']);
-	$keywords = se_return_clean_value($data['keywords']);
-    $url = se_return_clean_value($data['url']);
-	$text = se_return_clean_value($data['text']);
-	$alt = se_return_clean_value($data['alt']);
+	// raw text once se_media is converted (the field types clean the values
+	// on write, see install/contents/se_media.php), html-encoded before
+	$clean = se_db_is_raw('se_media')
+		? static fn($value): string => is_scalar($value) ? (string) $value : ''
+		: static fn($value) => se_return_clean_value($value);
+
+	$title = $clean($data['title']);
+	$notes = $clean($data['notes']);
+	$keywords = $clean($data['keywords']);
+    $url = $clean($data['url']);
+	$text = $clean($data['text']);
+	$alt = $clean($data['alt']);
 	$priority = (int) $data['priority'];
-	$credit = se_return_clean_value($data['credit']);
-	$license = se_return_clean_value($data['license']);
-	$version = se_return_clean_value($data['version']);
+	$credit = $clean($data['credit']);
+	$license = $clean($data['license']);
+	$version = $clean($data['version']);
     $filesize = (int) $data['filesize'];
 	
 	/* labels */
@@ -1534,12 +1541,12 @@ function se_get_category_checklist(array $checked_hashes): array {
 
     $categories = [];
     foreach(se_get_categories() as $cat) {
-        // stored html-encoded, Twig escapes on output
-        $description = html_entity_decode((string) ($cat['cat_description'] ?? ''), ENT_QUOTES, 'UTF-8');
+        // raw text, Twig escapes on output
+        $description = se_db_text('se_categories', $cat['cat_description'] ?? '');
         $categories[] = [
             'id' => (int) $cat['cat_id'],
             'hash' => $cat['cat_hash'],
-            'name' => html_entity_decode((string) $cat['cat_name'], ENT_QUOTES, 'UTF-8'),
+            'name' => se_db_text('se_categories', $cat['cat_name']),
             'description' => trim(first_words($description, 10)) ?: '...',
             'flag' => return_language_flag_src($cat['cat_lang']),
             'checked' => in_array($cat['cat_hash'], $checked_hashes)
@@ -1567,8 +1574,8 @@ function se_get_label_checklist(array $checked_ids): array {
         $labels[] = [
             'id' => $label['label_id'],
             'color' => $label['label_color'],
-            // stored html-encoded, Twig escapes on output
-            'title' => html_entity_decode((string) $label['label_title'], ENT_QUOTES, 'UTF-8'),
+            // raw text, Twig escapes on output
+            'title' => se_db_text('se_labels', $label['label_title']),
             'checked' => in_array((string) $label['label_id'], $checked_ids)
         ];
     }

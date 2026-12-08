@@ -221,7 +221,8 @@ $sort_urls = [
 
 $smarty->assign('sort_urls', $sort_urls);
 
-$all_categories = se_get_categories();
+// html-encoded like before raw data storage, the theme prints them as they are
+$all_categories = array_map('se_category_for_theme', se_get_categories());
 $array_mod_slug = explode("/", $mod_slug);
 
 if(!isset($array_mod_slug[1])) {
@@ -256,16 +257,14 @@ $display_product_filter = array_values(array_column($display_product_filter, nul
 // Build category navigation WITH current filters preserved
 $categories = array();
 
-if(is_array($all_categories)) {
-    // main category
-    $categories[] = array(
-        "cat_href" => $page_contents['page_permalink'],
-        "cat_title" => $page_contents['page_title'],
-        "cat_name" => $lang['btn_all'],
-        "cat_class" => ($array_mod_slug[0] === '') ? 'active' : '',
-        "cat_hash" => null
-    );
-}
+// main category
+$categories[] = array(
+    "cat_href" => $page_contents['page_permalink'],
+    "cat_title" => $page_contents['page_title'],
+    "cat_name" => $lang['btn_all'],
+    "cat_class" => ($array_mod_slug[0] === '') ? 'active' : '',
+    "cat_hash" => null
+);
 
 foreach($all_categories as $cats) {
     if($page_contents['page_posts_categories'] != 'all') {
@@ -554,7 +553,7 @@ foreach ($get_products as $k => $post) {
             ?? ($filter_base_url . '?tag=' . urlencode($tag['tag_name_clean']));
         $content_tags[] = array(
             "tag_href" => $tag_href,
-            "tag_title" => $tag['tag_name']
+            "tag_title" => se_tag_name_for_theme($tag)
         );
     }
     $get_products[$k]['content_tags'] = $content_tags;

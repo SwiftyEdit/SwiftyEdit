@@ -38,7 +38,8 @@ $page_data = $db_content->select("se_pages", [
 $pages = array();
 
 foreach($page_data as $page) {
-	$pages[$counter]['title'] = html_entity_decode($page['page_title']). '-> /'.$page['page_permalink'];
+	// plain text title, raw once se_pages is converted (se_db_text())
+	$pages[$counter]['title'] = se_db_text('se_pages', $page['page_title']). '-> /'.$page['page_permalink'];
 	$pages[$counter]['value'] = '/'.$page['page_permalink'];
 	$counter++;
 }

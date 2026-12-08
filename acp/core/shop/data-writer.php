@@ -107,7 +107,8 @@ $log_product = static function(string $action, int $id, array $product): void {
     if($title === '') {
         $title = (string) ($product['title'] ?? '');
     }
-    se_log_content($action, 'product', $id, $title);
+    // se_log_content() decodes the label - hand it over encoded, raw or not
+    se_log_content($action, 'product', $id, se_esc(se_db_text('se_products', $title)));
 };
 
 // delete product
@@ -194,7 +195,9 @@ if(isset($_POST['save_product']) OR isset($_POST['save_variant'])) {
     // create cache files
     // cache file for the product, rebuild slug map
 
-    se_updateProductCache($id, $prepared_data);
+    // from the stored row - the field types may have changed values on write
+    $stored_product = $db_posts->get("se_products", "*", ["id" => (int) $id]);
+    se_updateProductCache($id, is_array($stored_product) ? $stored_product : $prepared_data);
     se_generate_xml_sitemap('products');
 
     se_set_content_tags('product', $id, explode(',', $_POST['content_tags'] ?? ''));
@@ -218,9 +221,12 @@ if(isset($_POST['save_product']) OR isset($_POST['save_variant'])) {
 
 // save or update price groups
 if(isset($_POST['save_price'])) {
-    $group_title = sanitizeUserInputs($_POST['title'] ?? '');
-    $unit = sanitizeUserInputs($_POST['unit'] ?? '');
-    $unit_content = sanitizeUserInputs($_POST['unit_content'] ?? '');
+    // raw data storage: the texts are stored as typed, the field types clean them
+    $raw = se_db_is_raw('se_prices');
+    $clean = static fn(string $value): string => $raw ? $value : sanitizeUserInputs($value);
+    $group_title = $clean((string) ($_POST['title'] ?? ''));
+    $unit = $clean((string) ($_POST['unit'] ?? ''));
+    $unit_content = $clean((string) ($_POST['unit_content'] ?? ''));
     // prices are stored with a decimal comma and without thousands separator,
     // like the products (1.234,56 and 1234.56 -> 1234,56)
     $price_net = (string) se_sanitize_price($_POST['price_net'] ?? '');
@@ -367,11 +373,20 @@ if(isset($_POST['rmkey_features'])) {
     exit;
 }
 
+// title of a feature or an option: a converted se_snippets stores the text as
+// typed (escaped on output), before that it was stored html-encoded
+$snippet_title_from_post = static function(string $field): string {
+    if(se_db_is_raw('se_snippets')) {
+        return se_clean_text($_POST[$field] ?? '');
+    }
+    return (string) se_return_clean_value($_POST[$field] ?? '');
+};
+
 // save features
 if(isset($_POST['save_feature'])) {
 
     $feature_data = [
-        "snippet_title" => se_return_clean_value($_POST['feature_title'] ?? ''),
+        "snippet_title" => $snippet_title_from_post('feature_title'),
         // html of the editor, shown in the product page
         "snippet_content" => se_purify_html($_POST['feature_text'] ?? ''),
         "snippet_priority" => (int) ($_POST['feature_priority'] ?? 0),
@@ -455,7 +470,7 @@ if(isset($_POST['save_option'])) {
     $insert_data = [
         "snippet_lastedit" =>  time(),
         "snippet_priority" => (int) ($_POST['option_priority'] ?? 0),
-        "snippet_title" =>  se_return_clean_value($_POST['option_title'] ?? ''),
+        "snippet_title" =>  $snippet_title_from_post('option_title'),
         "snippet_content" =>  json_encode($option_values, JSON_FORCE_OBJECT),
         "snippet_lang" =>  se_sanitize_lang_input($_POST['option_lang'] ?? ''),
         "snippet_type" => 'post_option'
@@ -501,11 +516,47 @@ if(isset($_POST['delete_option']) && is_numeric($_POST['delete_option'])) {
     exit;
 }
 
+/**
+ * title of a filter group or value from the form - raw text once se_filter
+ * is converted, html-encoded before (TODO §18, raw data storage)
+ *
+ * @return string
+ */
+$filter_title_from_post = static function(): string {
+    if(se_db_is_raw('se_filter')) {
+        return se_clean_text($_POST['filter_title'] ?? '');
+    }
+    return (string) se_return_clean_value($_POST['filter_title'] ?? '');
+};
+
+/**
+ * slug of a filter group or value - the frontend builds the filter urls from it.
+ * An existing entry keeps its slug while the title stays the same, so the urls
+ * don't change (entries from before raw data storage have a slug made from the
+ * encoded title).
+ *
+ * @param int|null $id null for new entries
+ * @param string $filter_title as it is stored
+ * @return string
+ */
+$filter_slug_for = static function(?int $id, string $filter_title) use ($db_content): string {
+    $plain_title = se_db_text('se_filter', $filter_title);
+    if($id !== null) {
+        $current = $db_content->get("se_filter", ["filter_title", "filter_slug"], ["filter_id" => $id]);
+        if(is_array($current) && (string) $current['filter_slug'] !== ''
+            && trim(se_db_text('se_filter', $current['filter_title'])) === trim($plain_title)) {
+            return (string) $current['filter_slug'];
+        }
+    }
+    return se_generate_slug($plain_title);
+};
+
 // save filter group
 // groups: filter_type 1 and no filter_parent_id (the frontend loads the groups by that)
 if(isset($_POST['save_filter_group'])) {
 
-    $filter_title = se_return_clean_value($_POST['filter_title'] ?? '');
+    $filter_title = $filter_title_from_post();
+    $id = is_numeric($_POST['save_filter_group']) ? (int) $_POST['save_filter_group'] : null;
 
     // "all" and/or category hashes
     $filter_cats = array_map(static fn($cat) => preg_replace('/[^a-z0-9]/i', '', (string) $cat), (array) ($_POST['filter_cats'] ?? []));
@@ -515,15 +566,13 @@ if(isset($_POST['save_filter_group'])) {
         "filter_input_type" => (int) ($_POST['filter_input_type'] ?? 1),
         "filter_priority" => (int) ($_POST['filter_priority'] ?? 0),
         "filter_title" => $filter_title,
-        // the frontend builds the filter urls from the slug
-        "filter_slug" => se_generate_slug($filter_title),
+        "filter_slug" => $filter_slug_for($id, $filter_title),
         "filter_description" => se_purify_html($_POST['filter_description'] ?? ''),
         "filter_lang" => se_sanitize_lang_input($_POST['filter_lang'] ?? ''),
         "filter_categories" => implode(",", array_filter($filter_cats))
     ];
 
-    if(is_numeric($_POST['save_filter_group'])) {
-        $id = (int) $_POST['save_filter_group'];
+    if($id !== null) {
         $data = $db_content->update("se_filter", $insert_data, [
             "filter_id" => $id
         ]);
@@ -554,19 +603,20 @@ if(isset($_POST['save_filter_value'])) {
         $filter_hash = uniqid();
     }
 
+    $filter_title = $filter_title_from_post();
+    $id = is_numeric($_POST['save_filter_value']) ? (int) $_POST['save_filter_value'] : null;
+
     $insert_data = [
         "filter_type" => 2,
         "filter_priority" => (int) ($_POST['filter_priority'] ?? 0),
-        "filter_title" => se_return_clean_value($_POST['filter_title'] ?? ''),
-        // the frontend builds the filter urls from the slug
-        "filter_slug" => se_generate_slug($_POST['filter_title'] ?? ''),
+        "filter_title" => $filter_title,
+        "filter_slug" => $filter_slug_for($id, $filter_title),
         "filter_description" => se_purify_html($_POST['filter_description'] ?? ''),
         "filter_parent_id" => (int) ($_POST['filter_parent_id'] ?? 0),
         "filter_hash" => $filter_hash
     ];
 
-    if(is_numeric($_POST['save_filter_value'])) {
-        $id = (int) $_POST['save_filter_value'];
+    if($id !== null) {
         $data = $db_content->update("se_filter", $insert_data, [
             "filter_id" => $id
         ]);

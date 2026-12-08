@@ -7,6 +7,46 @@
 
 
 /**
+ * a row of se_pages (or se_pages_cache) in the stored format from before raw
+ * data storage: the text fields with htmlentities, the values of the theme
+ * fields (page_template_values) one by one. Themes, handlers and plugins print
+ * these values as they are or decode them. Rows of an unconverted table are
+ * returned unchanged. Transitional, remove in V3.
+ *
+ * @param array $page
+ * @param string $table se_pages or se_pages_cache
+ * @return array
+ */
+function se_page_legacy_row(array $page, string $table = 'se_pages'): array {
+
+	if(!se_db_is_raw($table)) {
+		return $page;
+	}
+
+	$page = se_db_legacy_row($table, $page, [
+		'page_title' => 'entities', 'page_linkname' => 'entities', 'page_custom_id' => 'entities',
+		'page_classes' => 'entities', 'page_custom_classes' => 'entities',
+		'page_meta_keywords' => 'entities', 'page_meta_author' => 'entities',
+		'page_meta_description' => 'entities', 'page_modul' => 'entities',
+		'page_language' => 'entities', 'page_status' => 'entities', 'page_type_of_use' => 'entities',
+		'page_target' => 'entities', 'page_template_stylesheet' => 'entities',
+		'page_canonical_url' => 'entities', 'page_thumbnail' => 'entities'
+	]);
+
+	$values = json_decode((string) ($page['page_template_values'] ?? ''), true);
+	if(is_array($values)) {
+		foreach($values as $key => $value) {
+			if(is_string($value)) {
+				$values[$key] = htmlentities($value, ENT_QUOTES, 'UTF-8');
+			}
+		}
+		$page['page_template_values'] = json_encode($values, JSON_UNESCAPED_UNICODE);
+	}
+
+	return $page;
+}
+
+/**
  * @param array $data $_POST data
  * @return mixed
  */
@@ -47,7 +87,8 @@ function se_save_page($data) {
     }
 
     if($cnt_changes->rowCount() > 0) {
-        se_log_content('create', 'page', (int) $new_page_id, (string) ($sanitized_data['page_title'] ?? ''));
+        // the activity log decodes its labels
+        se_log_content('create', 'page', (int) $new_page_id, se_esc(se_db_text('se_pages', $sanitized_data['page_title'] ?? '')));
         se_generate_xml_sitemap('pages');
         show_toast($lang['msg_success_page_saved'],'success');
     } else {
@@ -104,7 +145,7 @@ function se_update_page($data,$id) {
     }
 
     if($cnt_changes->rowCount() > 0) {
-        se_log_content('update', 'page', $id, (string) ($sanitized_data['page_title'] ?? ''));
+        se_log_content('update', 'page', $id, se_esc(se_db_text('se_pages', $sanitized_data['page_title'] ?? '')));
         se_generate_xml_sitemap('pages');
         show_toast($lang['msg_success_page_saved'],'success');
     } else {
@@ -148,6 +189,14 @@ function se_snapshot_page($id) {
 
     /* reset id */
     unset($columns_cache['page_id']);
+
+    // only the columns of se_pages_cache - older installations still have
+    // columns in se_pages that were renamed since (page_addon_string), the
+    // field types would drop them (production) or throw (development)
+    $cache_definition = se_get_field_types('se_pages_cache');
+    if ($cache_definition !== null) {
+        $columns_cache = array_intersect_key($columns_cache, $cache_definition['types']);
+    }
 
     $db_content->insert("se_pages_cache", $columns_cache);
 
@@ -272,7 +321,8 @@ function se_build_navigation_cache($lang = null) {
                 "ORDER" => ["page_sort" => "DESC"]
             ]);
 
-        $se_nav = se_array_multisort($se_nav, 'page_language', SORT_ASC, 'page_sort', SORT_ASC, SORT_NATURAL);
+        // cached in the stored format from before raw data storage, see se_page_legacy_row()
+        $se_nav = se_array_multisort(array_map('se_page_legacy_row', $se_nav), 'page_language', SORT_ASC, 'page_sort', SORT_ASC, SORT_NATURAL);
 
         $cache_file = se_getNavigationCachePath($language);
         file_put_contents($cache_file, json_encode($se_nav, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));

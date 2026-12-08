@@ -30,7 +30,7 @@ foreach(se_inbox_get_messages() as $message) {
         'lastedit' => se_format_datetime($message['time_lastedit']),
         'sent' => ((int) $message['time_send'] > 0) ? se_format_datetime($message['time_send']) : '',
         'author' => $decode($message['autor']),
-        'subject' => $decode($message['subject']),
+        'subject' => se_db_text('se_mailbox', $message['subject']),
         'recipients' => $recipients,
         'group' => ctype_digit((string) $message['recipients'])
     ];

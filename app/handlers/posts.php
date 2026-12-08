@@ -63,7 +63,8 @@ if(isset($_GET['goto'])) {
 		exit;
 	}
 
-	$target_url = $target_post['post_link'];
+	// raw once se_posts is converted, the header needs the plain url
+	$target_url = se_db_text('se_posts', $target_post['post_link']);
 	$upd_counter = ((int) $target_post['post_link_hits'])+1;
 	
 	$update_counter = $db_posts->update("se_posts", [
@@ -101,7 +102,7 @@ if(isset($_POST['post_attachment'])) {
 			"post_id" => $target_file['post_id']
 		]);
 		
-		header("Location: ".$target_file['post_file_attachment_external']);
+		header("Location: ".se_db_text('se_posts', $target_file['post_file_attachment_external']));
 		exit;
 		
 	} else {

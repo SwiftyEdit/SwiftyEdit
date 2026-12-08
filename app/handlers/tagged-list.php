@@ -34,7 +34,7 @@ if ($tag_name_clean === '') {
         }
         $tag_index[] = [
             "tag_href" => '/' . $swifty_slug . $t['tag_name_clean'] . '/',
-            "tag_title" => $t['tag_name'],
+            "tag_title" => se_tag_name_for_theme($t),
             "tag_usage" => $t['tag_usage']
         ];
     }
@@ -121,7 +121,7 @@ foreach ($tagged_content['events'] as $k => $event) {
 }
 
 $smarty->assign('tag_slug', $tag_name_clean);
-$smarty->assign('tag_name', $tag['tag_name'] ?? $tag_name_clean);
+$smarty->assign('tag_name', $tag !== null ? se_tag_name_for_theme($tag) : $tag_name_clean);
 $smarty->assign('tag_index', $tag_index);
 $smarty->assign('tagged_pages', $tagged_content['pages']);
 $smarty->assign('tagged_posts', $tagged_content['posts']);
@@ -129,7 +129,8 @@ $smarty->assign('tagged_products', $tagged_content['products']);
 $smarty->assign('tagged_events', $tagged_content['events']);
 
 if ($tag !== null) {
-    $smarty->assign('page_title', $tag['tag_name']);
+    // raw text, head.tpl escapes the title (the encoded name was escaped twice)
+    $smarty->assign('page_title', se_db_text('se_tags', $tag['tag_name']));
 }
 
 $tagged_page_content = $smarty->fetch("tagged-list.tpl", $cache_id);

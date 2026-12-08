@@ -223,7 +223,11 @@ if (isset($_POST['delete_legacy_databases']) && $db_type === 'sqlite') {
 // create (post_label) or update (update_label = id) a label
 if (isset($_POST['post_label']) || isset($_POST['update_label'])) {
 
-    $label_title = sanitizeUserInputs((string) ($_POST['label_title'] ?? ''));
+    // raw text once se_labels is converted, html-encoded before (no mixed data)
+    $raw = se_db_is_raw('se_labels');
+    $text = static fn($value): string => $raw ? se_clean_text($value) : (string) sanitizeUserInputs(is_string($value) ? $value : '');
+
+    $label_title = $text($_POST['label_title'] ?? '');
     if ($label_title === '') {
         show_toast($lang['msg_error_no_title'], 'danger');
         exit;
@@ -236,10 +240,10 @@ if (isset($_POST['post_label']) || isset($_POST['update_label'])) {
     }
 
     $values = [
-        "label_custom_id" => clean_filename(html_entity_decode($label_title, ENT_QUOTES, 'UTF-8')),
+        "label_custom_id" => clean_filename(se_db_text('se_labels', $label_title)),
         "label_color" => $label_color,
         "label_title" => $label_title,
-        "label_description" => sanitizeUserInputs((string) ($_POST['label_description'] ?? ''))
+        "label_description" => $text($_POST['label_description'] ?? '')
     ];
 
     if (isset($_POST['post_label'])) {

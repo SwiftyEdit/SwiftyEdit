@@ -55,6 +55,11 @@ if(is_int($get_product_id)) {
 
 $record_data = $product_data ?? [];
 
+// the form decodes the stored format from before raw data storage
+if(is_array($product_data)) {
+    $product_data = se_product_legacy_row($product_data);
+}
+
 if(($product_data['type'] ?? '') == 'v') {
     // hide the submit as variant button
     $show_variant_button = false;
@@ -281,13 +286,13 @@ foreach(se_get_product_filter_groups('all') as $group) {
         $nbr_checked += $checked ? 1 : 0;
         $items[] = [
             'id' => $filter_item['filter_id'],
-            'title' => $decode($filter_item['filter_title']),
+            'title' => se_db_text('se_filter', $filter_item['filter_title']),
             'checked' => $checked
         ];
     }
 
     $filter_groups[] = [
-        'title' => $decode($group['filter_title']),
+        'title' => se_db_text('se_filter', $group['filter_title']),
         'flag' => return_language_flag_src($group['filter_lang']),
         'categories' => $filter_cats,
         // "all" belongs to every category; a group without any category is not shown
@@ -417,7 +422,7 @@ $snippets_delivery_time = $db_content->select("se_snippets", "*", [
 foreach($snippets_delivery_time as $snippet) {
     $delivery_time_options[] = [
         'value' => $snippet['snippet_id'],
-        'label' => $decode($snippet['snippet_title']),
+        'label' => se_db_text('se_snippets', $snippet['snippet_title']),
         'selected' => ($snippet['snippet_id'] == ($product_data['product_delivery_time'] ?? ''))
     ];
 }
@@ -433,7 +438,7 @@ $snippet_options = static function(string $name_pattern, $selected) use ($db_con
     foreach($snippets as $snippet) {
         $options[] = [
             'value' => $decode($snippet['snippet_name']),
-            'label' => $decode($snippet['snippet_name'].' - '.$snippet['snippet_title']),
+            'label' => $decode($snippet['snippet_name']).' - '.se_db_text('se_snippets', $snippet['snippet_title']),
             'selected' => ($snippet['snippet_name'] == $selected)
         ];
     }
@@ -557,7 +562,7 @@ echo $twig->render('shop/product-form.twig', [
     'guarantee_label_options' => se_media_image_paths(),
     'volume_discounts' => $volume_discounts,
     'translation_urls' => $translation_urls,
-    'content_tags' => $decode(se_tags_csv_for_content('product', (int) ($product_data['id'] ?? 0))),
+    'content_tags' => se_tags_csv_for_content('product', (int) ($product_data['id'] ?? 0)),
     'se_base_url' => $se_base_url,
     'releasedate' => $releasedate,
     'releasedate_max' => $releasedate_max,

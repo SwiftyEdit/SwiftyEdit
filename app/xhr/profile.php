@@ -145,7 +145,8 @@ if(isset($_POST['change_mail']) && $mail_change_blocked) {
     // check if new mail is set and matching repeat mail
     if(isset($_POST['set_mail']) AND trim($_POST['set_mail']) !== '') {
         if($_POST['set_mail'] === $_POST['set_mail_repeat']) {
-            $new_user_mail = sanitizeUserInputs($_POST['set_mail']);
+            // se_user stores raw text once it is converted
+            $new_user_mail = se_db_is_raw('se_user') ? trim($_POST['set_mail']) : sanitizeUserInputs($_POST['set_mail']);
         }
     }
 
@@ -173,7 +174,7 @@ if(isset($_POST['change_mail']) && $mail_change_blocked) {
             // send mail to the user
             $unlock_link = $se_base_url."account/?change_mail=$user_activationkey";
             $email_msg = str_replace("{USERNAME}",$get_my_userdata['user_nick'],$lang['msg_update_profile_mail_tpl']);
-            $email_msg = str_replace("{EMAIL}","$new_user_mail",$email_msg);
+            $email_msg = str_replace("{EMAIL}", se_db_is_raw('se_user') ? se_esc($new_user_mail) : $new_user_mail, $email_msg);
             $email_msg = str_replace("{RESET_LINK}","$unlock_link",$email_msg);
 
             $mail_data = [
@@ -205,10 +206,12 @@ if(isset($_POST['change_mail']) && $mail_change_blocked) {
 // update address
 if(isset($_POST['update_address'])) {
 
-    $address_data = se_sanitize_fields([
+    // se_user stores raw text once it is converted (escaped on output)
+    $address_fields = [
         'user_firstname', 'user_lastname', 'user_street', 'user_street_nbr',
         'user_zip', 'user_city', 'user_public_profile'
-    ]);
+    ];
+    $address_data = se_db_is_raw('se_user') ? se_raw_fields($address_fields) : se_sanitize_fields($address_fields);
 
     // registered users only - guests keep their address in the session (see below)
     $success = false;
@@ -259,13 +262,19 @@ if(isset($_POST['update_address_mail'])) {
 
 // update billing address
 if(isset($_POST['update_address_ba'])) {
-    $ba_data = se_sanitize_fields([
+    $ba_fields = [
         'ba_company', 'ba_firstname', 'ba_lastname', 'ba_street', 'ba_street_nbr',
         'ba_zip', 'ba_city', 'ba_country', 'ba_tax_number', 'ba_tax_id_number'
-    ]);
+    ];
+    // guests keep html-encoded values in the session, like get_my_userdata()
+    // returns them for registered users (se_user_legacy_row())
+    $ba_data = se_sanitize_fields($ba_fields);
 
     if (is_numeric($_SESSION['user_id'])) {
-        // registered user: persist to se_user as before
+        // registered user: persist to se_user, raw once the table is converted
+        if (se_db_is_raw('se_user')) {
+            $ba_data = se_raw_fields($ba_fields);
+        }
         $update_ba_data = $db_user->update("se_user", $ba_data, [
             "user_id" => (int) $_SESSION['user_id']
         ]);
@@ -289,13 +298,18 @@ if(isset($_POST['update_address_ba'])) {
 
 // update shipping address
 if(isset($_POST['update_address_sa'])) {
-    $sa_data = se_sanitize_fields([
+    $sa_fields = [
         'sa_company', 'sa_firstname', 'sa_lastname', 'sa_street', 'sa_street_nbr',
         'sa_zip', 'sa_city', 'sa_country'
-    ]);
+    ];
+    // guests keep html-encoded values in the session (see the billing address)
+    $sa_data = se_sanitize_fields($sa_fields);
 
     if (is_numeric($_SESSION['user_id'])) {
-        // registered user: persist to se_user as before
+        // registered user: persist to se_user, raw once the table is converted
+        if (se_db_is_raw('se_user')) {
+            $sa_data = se_raw_fields($sa_fields);
+        }
         $update_sa_data = $db_user->update("se_user", $sa_data, [
             "user_id" => (int) $_SESSION['user_id']
         ]);

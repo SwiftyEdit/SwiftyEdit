@@ -7,6 +7,7 @@
  * @var array $se_settings
  * @var array $lang_codes
  * @var object $db_content
+ * @var object $db_posts
  * @var object $twig
  * @var string $se_base_url
  * @var string $query - the current url
@@ -31,21 +32,23 @@ if(is_numeric($_POST['id'] ?? null)) {
     $id = (int) $_POST['id'];
 }
 
+// the stored row - raw text once se_events is converted, html-encoded before
+// (se_get_event_data() returns the encoded form for the frontend)
 if(isset($id)) {
     $mode = 'update';
-    $post_data = se_get_event_data($id) ?? [];
+    $post_data = $db_posts->get("se_events", "*", ["id" => $id]) ?: [];
 }
 
-// text fields are stored html-encoded (events data-writer), Twig escapes on output
-$decode = static fn($value) => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
+// plain text for Twig, which escapes on output (html-encoded before se_events is converted)
+$decode = static fn($value) => se_db_text('se_events', $value);
 
-// the form helpers get the stored (html-encoded) values, like before
+// the form helpers print the values as they are - the editor HTML is escaped for the textarea
 $inputs = [];
 
 foreach(['teaser' => 'teaser', 'text' => 'text', 'price_note' => 'event_price_note'] as $key => $field) {
     $inputs[$key] = se_print_form_input([
         "input_name" => $field,
-        "input_value" => $post_data[$field] ?? null,
+        "input_value" => se_esc($decode($post_data[$field] ?? '')),
         "label" => ' ',
         "type" => "textarea",
         "mode" => "wysiwyg"
@@ -214,7 +217,7 @@ echo $twig->render('events/event-form.twig', [
     'images' => $images,
     'categories' => se_get_category_checklist($checked_categories),
     'labels' => se_get_label_checklist($checked_labels),
-    'content_tags' => $decode(se_tags_csv_for_content('event', (int) ($id ?? 0))),
+    'content_tags' => se_tags_csv_for_content('event', (int) ($id ?? 0)),
     'releasedate' => $format_date($post_data['releasedate'] ?? 0),
     'event_start' => $format_date($post_data['event_startdate'] ?? 0),
     'event_end' => $format_date($post_data['event_enddate'] ?? 0),

@@ -116,10 +116,9 @@ function se_build_parent_options(array $pages_in_language, ?int $portal_id, ?int
 
     foreach ($flat as $page) {
         $prefix = str_repeat('— ', $page['tree_depth'] + 1);
-        // page_linkname/page_title are stored already HTML-entity-encoded
-        // (se_return_clean_value() at save time) - safe to echo as-is, same
-        // as se_list_pages() does in data-reader.php
-        $title = $page['page_linkname'] !== '' ? $page['page_linkname'] : $page['page_title'];
+        // page_linkname/page_title: raw once se_pages is converted,
+        // html-encoded before - escaped for the markup either way
+        $title = se_esc(se_db_text('se_pages', $page['page_linkname'] !== '' ? $page['page_linkname'] : $page['page_title']));
         $selected = ((int) $page['page_id'] === (int) $selected_parent_id) ? ' selected' : '';
         $options .= '<option value="' . (int) $page['page_id'] . '"' . $selected . '>'
             . $prefix . $title . '</option>';
@@ -164,8 +163,8 @@ function se_build_sibling_picker(array $siblings, ?int $selected_after_page_id):
         . $marker;
 
     foreach ($siblings as $sibling) {
-        // already HTML-entity-encoded in storage, see se_build_parent_options()
-        $title = $sibling['page_linkname'] !== '' ? $sibling['page_linkname'] : $sibling['page_title'];
+        // escaped for the markup, see se_build_parent_options()
+        $title = se_esc(se_db_text('se_pages', $sibling['page_linkname'] !== '' ? $sibling['page_linkname'] : $sibling['page_title']));
         $page_id = (int) $sibling['page_id'];
         $checked = ($page_id === (int) $selected_after_page_id) ? ' checked' : '';
 

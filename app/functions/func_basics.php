@@ -11,13 +11,21 @@ function is_user_in_group(mixed $user_id, string $user_group): string {
 
 	global $db_user;
 	
+	// guests have no user id - they are in no group
+	$user_id = is_scalar($user_id) ? trim((string) $user_id) : '';
+	if($user_id === '') {
+		return "false";
+	}
+
 	$result = $db_user->get("se_groups", ["group_name","group_user"], [
 			"group_name" => $user_group
 	]);
-	  
-	$arr_users = explode(" ", $result['group_user']);
 
-	if(in_array($user_id,$arr_users)) {
+	// a group that does not exist (deleted, renamed) has no members;
+	// empty entries must not match, the ids are compared as strings
+	$arr_users = array_filter(explode(" ", (string) ($result['group_user'] ?? '')), fn($id) => $id !== '');
+
+	if(in_array($user_id, $arr_users, true)) {
 		$in_group = "true";
 	} else {
 		$in_group = "false";
@@ -134,6 +142,10 @@ function se_get_images_data($image,$parameters=NULL) {
 			"media_lang" => "$languagePack"
 			]
 	]);
+	// themes get the stored format from before raw data storage
+	if(is_array($imageData)) {
+		$imageData = se_media_legacy_row($imageData);
+	}
 	
 	if($data == 'array') {
 		return $imageData;
@@ -175,6 +187,10 @@ function se_get_files_data($file,$parameters=NULL) {
 			    "media_lang" => "$languagePack"
 			]
 	]);
+	// themes get the stored format from before raw data storage
+	if(is_array($fileData)) {
+		$fileData = se_media_legacy_row($fileData);
+	}
 
     $form_action = $swifty_slug;
     $form_action = str_replace('//','/',$form_action);
@@ -608,6 +624,12 @@ function se_search_pages($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
         return ["totalResults" => 0, "pages" => []];
     }
 
+    // the search term comes html-encoded (sanitizeUserInputs()), the stored
+    // texts before raw data storage were encoded too - a converted table holds raw text
+    if (se_db_is_raw('se_pages')) {
+        $str = htmlspecialchars_decode($str, ENT_QUOTES);
+    }
+
     // Fields to search in
     $searchFields = [
         'page_content', 'page_title',
@@ -670,7 +692,8 @@ function se_search_pages($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
 
     return [
         "totalResults" => $totalResults,
-        "pages"        => $pages
+        // in the stored format from before raw data storage, see se_page_legacy_row()
+        "pages"        => array_map('se_page_legacy_row', $pages)
     ];
 }
 
@@ -681,6 +704,12 @@ function se_search_products($str, $lang, $currentPage = 1, $itemsPerPage = 10) {
     $str = trim($str);
     if ($str === '') {
         return ["totalResults" => 0, "products" => []];
+    }
+
+    // the search term comes html-encoded (sanitizeUserInputs()), like the
+    // stored texts before raw data storage - a converted table holds raw text
+    if (se_db_is_raw('se_products')) {
+        $str = htmlspecialchars_decode($str, ENT_QUOTES);
     }
 
     // Fields to search in
@@ -738,7 +767,8 @@ function se_search_products($str, $lang, $currentPage = 1, $itemsPerPage = 10) {
     // Execute
     $sth = $db_posts->pdo->prepare($productsSql);
     $sth->execute($productsParams);
-    $products = $sth->fetchAll(PDO::FETCH_ASSOC);
+    // themes get the stored format from before raw data storage
+    $products = array_map('se_product_legacy_row', $sth->fetchAll(PDO::FETCH_ASSOC));
 
     return [
         "totalResults" => $totalResults,
@@ -753,6 +783,12 @@ function se_search_posts($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
     $str = trim($str);
     if ($str === '') {
         return ["totalResults" => 0, "posts" => []];
+    }
+
+    // the search term comes html-encoded (sanitizeUserInputs()), like the
+    // stored texts before raw data storage - a converted table holds raw text
+    if (se_db_is_raw('se_posts')) {
+        $str = htmlspecialchars_decode($str, ENT_QUOTES);
     }
 
     // Fields to search in
@@ -815,7 +851,8 @@ function se_search_posts($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
 
     $sth = $db_posts->pdo->prepare($postsSql);
     $sth->execute($postsParams);
-    $posts = $sth->fetchAll(PDO::FETCH_ASSOC);
+    // html-encoded like before raw data storage
+    $posts = array_map('se_post_legacy_row', $sth->fetchAll(PDO::FETCH_ASSOC));
 
     return [
         "totalResults" => $totalResults,
@@ -830,6 +867,12 @@ function se_search_events($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
     $str = trim($str);
     if ($str === '') {
         return ["totalResults" => 0, "events" => []];
+    }
+
+    // the search term comes html-encoded (sanitizeUserInputs()), like the
+    // stored texts before raw data storage - a converted table holds raw text
+    if (se_db_is_raw('se_events')) {
+        $str = htmlspecialchars_decode($str, ENT_QUOTES);
     }
 
     // Fields to search in
@@ -891,7 +934,8 @@ function se_search_events($str, $lang, $currentPage = 1, $itemsPerPage = 25) {
 
     $sth = $db_posts->pdo->prepare($eventsSql);
     $sth->execute($eventsParams);
-    $events = $sth->fetchAll(PDO::FETCH_ASSOC);
+    // html-encoded like before raw data storage
+    $events = array_map('se_event_legacy_row', $sth->fetchAll(PDO::FETCH_ASSOC));
 
     return [
         "totalResults" => $totalResults,

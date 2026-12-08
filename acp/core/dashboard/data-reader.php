@@ -145,7 +145,8 @@ if ($_REQUEST['action'] === 'list_user') {
 
     foreach ($get_user as &$user) {
         $user['user_registerdate_formatted'] = se_format_datetime($user['user_registerdate']);
-        $user['display_name'] = trim($user['user_firstname'].' '.$user['user_lastname']);
+        // Twig escapes - raw text, older rows decoded (se_db_text())
+        $user['display_name'] = trim(se_db_text('se_user', $user['user_firstname']).' '.se_db_text('se_user', $user['user_lastname']));
         $source = $user['display_name'] !== '' ? $user['display_name'] : $user['user_nick'];
         $words = preg_split('/\s+/', $source) ?: [];
         $user['initials'] = mb_strtoupper(mb_substr($words[0] ?? '', 0, 1).mb_substr($words[1] ?? '', 0, 1));

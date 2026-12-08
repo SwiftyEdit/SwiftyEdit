@@ -165,7 +165,7 @@ if($action == 'list') {
             if(in_array((string) $l['label_id'], $media_labels)) {
                 $labels[] = [
                     'color' => $l['label_color'],
-                    'title' => html_entity_decode((string) $l['label_title'], ENT_QUOTES, 'UTF-8')
+                    'title' => se_db_text('se_labels', $l['label_title'])
                 ];
             }
         }

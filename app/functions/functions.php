@@ -140,8 +140,25 @@ function se_get_legal_pages(): array
 			"page_type_of_use" => ["imprint", "privacy_policy", "legal"]
 		]
 	]);
-	
-	return $pages;
+
+	// in the stored format from before raw data storage, see se_page_legacy_row()
+	return array_map('se_page_legacy_row', $pages ?: []);
+}
+
+/**
+ * a row of se_media in the stored format from before raw data storage:
+ * themes got the fields of the media form (title, alt text, caption, ...)
+ * with htmlentities. Rows of an unconverted table are returned unchanged.
+ * Transitional, remove in V3.
+ *
+ * @param array $media
+ * @return array
+ */
+function se_media_legacy_row(array $media): array {
+    return se_db_legacy_row('se_media', $media, array_fill_keys([
+        'media_title', 'media_keywords', 'media_url', 'media_alt', 'media_text',
+        'media_credit', 'media_license', 'media_version', 'media_notes'
+    ], 'entities'));
 }
 
 /**
@@ -161,7 +178,8 @@ function se_get_media_data($filename,$lang=NULL) {
         ]
     ]);
 
-    return $media_data;
+    // themes get the stored format from before raw data storage
+    return is_array($media_data) ? se_media_legacy_row($media_data) : $media_data;
 }
 
 
@@ -179,7 +197,7 @@ function se_get_media_data_by_id($id): bool|array
         "media_id" => $id
     ]);
 
-    return $media_data;
+    return is_array($media_data) ? se_media_legacy_row($media_data) : $media_data;
 }
 
 
@@ -240,6 +258,61 @@ function se_updateCategoriesCache() {
 	file_put_contents($cache_file, json_encode($categories, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 }
 
+/**
+ * A category row in the form themes got before raw data storage
+ *
+ * se_categories stores plain text raw (raw data storage). Smarty themes print the
+ * values unescaped and expect them html-encoded, so they are escaped here,
+ * where the categories are handed to the frontend. The values of the theme
+ * fields (cat_template_values) were stored with htmlentities() and are
+ * encoded the same way. Teaser and text are HTML and stay as they are.
+ *
+ * @param array $category row from se_categories / se_get_categories()
+ * @return array
+ */
+function se_category_for_theme(array $category): array {
+
+	foreach(['cat_name', 'cat_title', 'cat_description', 'cat_keywords'] as $key) {
+		if(isset($category[$key])) {
+			$category[$key] = se_esc(se_db_text('se_categories', $category[$key]));
+		}
+	}
+
+	$values = json_decode((string) ($category['cat_template_values'] ?? ''), true);
+	if(is_array($values)) {
+		foreach($values as $key => $value) {
+			if(is_string($value)) {
+				$values[$key] = htmlentities(se_db_text('se_categories', $value), ENT_QUOTES, 'UTF-8');
+			}
+		}
+		$category['cat_template_values'] = json_encode($values, JSON_UNESCAPED_UNICODE);
+	}
+
+	return $category;
+}
+
+
+/**
+ * a row of se_comments in the stored format from before raw data storage:
+ * themes got name, mail and text of comments html-encoded, the line breaks
+ * of the text with <br /> (nl2br). Votes and guest list confirmations, rows
+ * of an unconverted table are returned unchanged. Transitional, remove in V3.
+ *
+ * @param array $comment
+ * @return array
+ */
+function se_comment_legacy_row(array $comment): array {
+	if(!in_array($comment['comment_type'] ?? '', ['p', 'b', 'c'], true) || !se_db_is_raw('se_comments')) {
+		return $comment;
+	}
+	$comment = se_db_legacy_row('se_comments', $comment, [
+		'comment_author' => 'chars', 'comment_author_mail' => 'chars'
+	]);
+	if(isset($comment['comment_text']) && is_string($comment['comment_text'])) {
+		$comment['comment_text'] = nl2br(htmlspecialchars($comment['comment_text'], ENT_QUOTES, 'UTF-8'));
+	}
+	return $comment;
+}
 
 /**
  * get all comments
@@ -306,7 +379,8 @@ function se_get_comments($start,$limit,$filter) {
 		
 	}
 	
-	return $comments;
+	// themes get the stored format from before raw data storage
+	return array_map('se_comment_legacy_row', $comments);
 }
 
 /**
@@ -323,7 +397,8 @@ function se_get_comment($comment_id) {
 		return null;
 	}
 
-	return $db_content->get("se_comments", "*", ["comment_id" => $comment_id]);
+	$comment = $db_content->get("se_comments", "*", ["comment_id" => $comment_id]);
+	return is_array($comment) ? se_comment_legacy_row($comment) : null;
 }
 
 /**
@@ -519,12 +594,22 @@ function se_write_comment($data) {
 
 	if($data['input_name'] != '' && $data['input_mail'] != '' && $data['input_comment'] != '') {
 	
+		// raw text once se_comments is converted (the field types clean the
+		// values on write, see install/contents/se_comments.php), html-encoded before
+		$raw = se_db_is_raw('se_comments');
+
 		// only the text fields - the ids below are read from $data and cast to int
-		[
-			'input_name' => $input_name,
-			'input_mail' => $input_mail,
-			'input_comment' => $input_comment
-		] = se_sanitize_fields(['input_name', 'input_mail', 'input_comment'], $data);
+		if($raw) {
+			$input_name = se_clean_text($data['input_name']);
+			$input_mail = trim((string) $data['input_mail']);
+			$input_comment = se_clean_text($data['input_comment'], true);
+		} else {
+			[
+				'input_name' => $input_name,
+				'input_mail' => $input_mail,
+				'input_comment' => $input_comment
+			] = se_sanitize_fields(['input_name', 'input_mail', 'input_comment'], $data);
+		}
 
 		$relation_id = null;
 		$parent_id = null;
@@ -546,16 +631,23 @@ function se_write_comment($data) {
 		$type = $target['type'];
 		$relation_id = $target['relation_id'];
 
-		if(strlen($input_name) > 30) {
-			$input_name = substr($input_name, 0,30);
-		}
-		
-		if(strlen($input_mail) > 50) {
-			$input_mail = substr($input_mail, 0,50);
-		}
-			
-		if(strlen($input_comment) > 500) {
-			$input_comment = substr($input_comment, 0,500);
+		if($raw) {
+			// characters, not bytes - a cut can't split an umlaut anymore
+			$input_name = mb_substr($input_name, 0, 30);
+			$input_mail = mb_substr($input_mail, 0, 50);
+			$input_comment = mb_substr($input_comment, 0, 500);
+		} else {
+			if(strlen($input_name) > 30) {
+				$input_name = substr($input_name, 0,30);
+			}
+
+			if(strlen($input_mail) > 50) {
+				$input_mail = substr($input_mail, 0,50);
+			}
+
+			if(strlen($input_comment) > 500) {
+				$input_comment = substr($input_comment, 0,500);
+			}
 		}
 		
 		// an answer must belong to the same page, post or product as its comment
@@ -574,7 +666,10 @@ function se_write_comment($data) {
 		}
 		
 		
-		$input_comment = nl2br($input_comment);
+		// the line breaks stay \n in raw text, se_comment_legacy_row() adds the <br />
+		if(!$raw) {
+			$input_comment = nl2br($input_comment);
+		}
 		
 		
 		$db_content->insert("se_comments", [
@@ -773,8 +868,10 @@ function se_send_order_status($recipient,$order,$reason): int|string {
         $salutation = se_get_snippet("mail_salutation_order_changed",$languagePack,"content");
     }
 
-    $order_invoice_address = html_entity_decode($this_order['order_invoice_address']);
-    $order_shipping_address = html_entity_decode($this_order['order_shipping_address']);
+    // html already - escaped address lines joined with <br> (se_order_legacy_row()),
+    // decoding them would turn escaped markup into active html in the mail
+    $order_invoice_address = $this_order['order_invoice_address'];
+    $order_shipping_address = $this_order['order_shipping_address'];
 
     $mail_data['body_tpl'] = 'send-order-status.tpl';
     $mail_data['subject'] = $subject;
@@ -1070,6 +1167,9 @@ function se_get_snippet($name, $lang, $type) {
 /**
  * Retrieves snippet data from cache or database.
  *
+ * The text fields come in the stored format from before raw data storage
+ * (see se_snippet_legacy_row()), from the cache as well as from the database.
+ *
  * @param string $name The snippet name
  * @param string|null $lang The language (optional)
  * @return array|false The snippet data or false if not found
@@ -1087,7 +1187,7 @@ function se_get_snippet_data($name, $lang = null) {
         if ($content !== false) {
             $data = json_decode($content, true);
             if (json_last_error() === JSON_ERROR_NONE) {
-                return $data;
+                return is_array($data) ? se_snippet_legacy_row($data) : $data;
             }
         }
     }
@@ -1099,7 +1199,8 @@ function se_get_snippet_data($name, $lang = null) {
     }
 
     try {
-        return $db_content->get("se_snippets", "*", $conditions);
+        $data = $db_content->get("se_snippets", "*", $conditions);
+        return is_array($data) ? se_snippet_legacy_row($data) : $data;
     } catch (Exception $e) {
         error_log("Error fetching snippet: " . $e->getMessage());
         return false;
@@ -1252,7 +1353,7 @@ function se_get_shortcodes($filter=NULL) {
 	$sql = "SELECT * FROM se_snippets $sql_filter";
 	$shortcodes = $db_content->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 
-	return $shortcodes;
+	return array_map('se_snippet_legacy_row', $shortcodes);
 }
 
 
@@ -1285,8 +1386,9 @@ function se_get_posts_features($mode=null) {
             ]
         ]);
     }
-	
-	return $features;
+
+	// titles in the stored format from before raw data storage
+	return array_map('se_snippet_legacy_row', $features ?: []);
 }
 
 /**
@@ -1318,8 +1420,8 @@ function se_get_posts_options($mode=null) {
         ]);
     }
 
-
-    return $features;
+    // titles in the stored format from before raw data storage
+    return array_map('se_snippet_legacy_row', $features ?: []);
 }
 
 

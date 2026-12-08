@@ -42,7 +42,7 @@ if($action == 'list_categories') {
     foreach(se_get_categories() as $category) {
         $items[] = [
             'value' => $category['cat_hash'],
-            'label' => $decode($category['cat_name']),
+            'label' => se_db_text('se_categories', $category['cat_name']),
             'active' => in_array($category['cat_hash'], $active_categories),
             'flag' => return_language_flag_src($category['cat_lang'])
         ];
@@ -86,6 +86,10 @@ if($action == 'list_posts') {
     // search: every keyword has to be part of the title, teaser or text
     $keywords = array_values(array_filter(explode(" ", $_SESSION['posts_text_filter'] ?? '')));
     foreach($keywords as $i => $keyword) {
+        // the keywords are stored sanitized (html-encoded), a converted table holds raw text
+        if(se_db_is_raw('se_posts')) {
+            $keyword = htmlspecialchars_decode($keyword, ENT_QUOTES);
+        }
         $db_where["OR #keyword$i"] = [
             "post_title[~]" => "%$keyword%",
             "post_teaser[~]" => "%$keyword%",
@@ -115,13 +119,16 @@ if($action == 'list_posts') {
     $categories_by_hash = [];
     foreach(se_get_categories() as $cat) {
         $categories_by_hash[$cat['cat_hash']] = [
-            'name' => $decode($cat['cat_name']),
-            'description' => $decode($cat['cat_description'] ?? '')
+            'name' => se_db_text('se_categories', $cat['cat_name']),
+            'description' => se_db_text('se_categories', $cat['cat_description'] ?? '')
         ];
     }
 
     $posts = [];
     foreach($posts_data as $post) {
+
+        // html-encoded like before raw data storage, the code below decodes it
+        $post = se_post_legacy_row($post);
 
         $teaser = $decode(se_return_first_chars($post['post_teaser'], 100, false));
         $teaser_plain = strip_tags(htmlspecialchars_decode((string) $post['post_teaser']));

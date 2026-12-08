@@ -78,7 +78,7 @@ foreach ($tags as $tag) {
         ?? ('/' . $swifty_slug . $mod_slug . '?tag=' . urlencode($tag['tag_name_clean']));
     $content_tags[] = array(
         "tag_href" => $tag_href,
-        "tag_title" => $tag['tag_name']
+        "tag_title" => se_tag_name_for_theme($tag)
     );
 }
 $smarty->assign('content_tags', $content_tags);
@@ -409,6 +409,9 @@ if(!empty($product_addons)) {
         $get_addon_delivery_text = $db_content->get("se_snippets", ["snippet_title","snippet_content"], [
             "snippet_id" => $addon_delivery_time
         ]);
+        if(is_array($get_addon_delivery_text)) {
+            $get_addon_delivery_text = se_snippet_legacy_row($get_addon_delivery_text);
+        }
 
         /* the addon product's own options (e.g. size/color), same handling as the main product's */
         $addon_options = json_decode($addon_data['product_options'] ?? '', true);
@@ -701,6 +704,10 @@ $product_delivery_time = (int) $product_data['product_delivery_time'];
 $get_delivery_text = $db_content->get("se_snippets", ["snippet_title","snippet_content","snippet_classes"], [
     "snippet_id" => $product_delivery_time
 ]);
+// the theme gets the text fields in the stored format from before raw data storage
+if(is_array($get_delivery_text)) {
+    $get_delivery_text = se_snippet_legacy_row($get_delivery_text);
+}
 
 
 /**

@@ -13,6 +13,7 @@
  * @var array $se_upload_file_types
  * @var array $lang_codes
  * @var object $db_content
+ * @var object $db_posts
  * @var string $hidden_csrf_token
  * @var string $se_base_url
  * @var string $query
@@ -28,16 +29,18 @@ $path = parse_url($query, PHP_URL_PATH);
 $segments = explode('/', rtrim($path, '/'));
 $lastSegment = end($segments);
 
+// the stored row - raw text once se_posts is converted, html-encoded before
+// (se_get_post_data() returns the encoded form for the frontend)
 if(is_numeric($lastSegment)) {
     $post_id = (int) $lastSegment;
     $mode = 'update';
-    $post_data = se_get_post_data($post_id);
+    $post_data = $db_posts->get("se_posts", "*", ["post_id" => $post_id]) ?: null;
 }
 
-if(is_numeric($_POST['post_id'])) {
+if(is_numeric($_POST['post_id'] ?? null)) {
     $post_id = (int) $_POST['post_id'];
     $mode = 'update';
-    $post_data = se_get_post_data($post_id);
+    $post_data = $db_posts->get("se_posts", "*", ["post_id" => $post_id]) ?: null;
 }
 
 $post_type_form = $_SESSION['post_type_form'] ?? 'm';
@@ -71,8 +74,8 @@ $form_template = $form_templates[$post_type_form] ?? $form_templates['m'];
 
 $post_data = $post_data ?? [];
 
-// text fields are stored html-encoded (blog data-writer), Twig escapes on output
-$decode = static fn($value) => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
+// plain text for Twig, which escapes on output (html-encoded before se_posts is converted)
+$decode = static fn($value) => se_db_text('se_posts', $value);
 
 // select main category page
 $all_blog_pages = $db_content->select("se_pages","page_permalink",[
@@ -89,12 +92,12 @@ foreach($all_blog_pages as $permalink) {
     ];
 }
 
-// the form helpers get the stored (html-encoded) values, like before
+// the form helpers print the values as they are - the editor HTML is escaped for the textarea
 $inputs = [];
 
 $inputs['teaser'] = se_print_form_input([
     "input_name" => "post_teaser",
-    "input_value" => $post_data['post_teaser'] ?? null,
+    "input_value" => se_esc($decode($post_data['post_teaser'] ?? '')),
     "label" => $lang['label_description'],
     "type" => "textarea",
     "mode" => "wysiwyg"
@@ -102,7 +105,7 @@ $inputs['teaser'] = se_print_form_input([
 
 $inputs['text'] = se_print_form_input([
     "input_name" => "post_text",
-    "input_value" => $post_data['post_text'] ?? null,
+    "input_value" => se_esc($decode($post_data['post_text'] ?? '')),
     "label" => ' ',
     "type" => "textarea",
     "mode" => "wysiwyg"
@@ -267,7 +270,7 @@ echo $twig->render($form_template, [
     'images' => $images,
     'categories' => se_get_category_checklist($checked_categories),
     'labels' => se_get_label_checklist($checked_labels),
-    'content_tags' => $decode(se_tags_csv_for_content('post', (int) ($post_data['post_id'] ?? 0))),
+    'content_tags' => se_tags_csv_for_content('post', (int) ($post_data['post_id'] ?? 0)),
     'releasedate' => $post_releasedate,
     'main_category_options' => $main_category_options,
     'file_options' => $file_options,

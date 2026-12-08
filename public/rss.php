@@ -93,9 +93,18 @@ for($i=0;$i<$cnt_rssItems;$i++) {
 	
 		$feed_date = date("d.m.Y H:i:s",$feed_time);
 		$feed_id = $rssItems[$i]['feed_id'];
-		$feed_title = stripslashes($rssItems[$i]['feed_title']);
-		$feed_text = stripslashes($rssItems[$i]['feed_text']);
-		$feed_url = str_replace('&','&amp;',$rssItems[$i]['feed_url']);
+		if(se_db_is_raw('se_feeds')) {
+			// raw data storage: title and url are stored as typed
+			$feed_title = se_esc($rssItems[$i]['feed_title']);
+			$feed_url = se_esc($rssItems[$i]['feed_url']);
+			$feed_text = (string) $rssItems[$i]['feed_text'];
+		} else {
+			$feed_title = stripslashes($rssItems[$i]['feed_title']);
+			$feed_url = str_replace('&','&amp;',$rssItems[$i]['feed_url']);
+			$feed_text = stripslashes($rssItems[$i]['feed_text']);
+		}
+		// "]]>" would end the CDATA section - split it into two sections
+		$feed_text = str_replace(']]>', ']]]]><![CDATA[>', $feed_text);
 		
 		if($type == 'rss') {
 			$item_tpl = $entry_rss_tpl;

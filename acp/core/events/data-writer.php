@@ -74,7 +74,8 @@ if(isset($_POST['priority'])) {
 if(isset($_POST['delete_event'])) {
 
     $del_id = (int) $_POST['delete_event'];
-    $deleted_title = (string) $db_posts->get("se_events", "title", ["id" => $del_id]);
+    // se_log_content() decodes the label - the title html-encoded in both states
+    $deleted_title = se_esc(se_db_text('se_events', $db_posts->get("se_events", "title", ["id" => $del_id])));
 
     $delete = $db_posts->delete("se_events", [
         "id" => $del_id
@@ -116,10 +117,14 @@ if(isset($_POST['save_post'])) {
     // into $values, everything else in the request is ignored
     require SE_ROOT.'install/contents/se_events.php';
 
+    // raw text once se_events is converted (the field types clean the values
+    // on write, see install/contents/se_events.php), html-encoded before
+    $raw = se_db_is_raw('se_events');
+
     $values = [];
     foreach($_POST as $key => $val) {
         if(is_string($val) && array_key_exists($key, $cols)) {
-            $values[$key] = @htmlspecialchars($val, ENT_QUOTES);
+            $values[$key] = $raw ? $val : @htmlspecialchars($val, ENT_QUOTES);
         }
     }
 
@@ -207,12 +212,21 @@ if(isset($_POST['save_post'])) {
     }
     if($_POST['meta_description'] == '') {
         $meta_description = strip_tags($_POST['teaser']);
+        if($raw) {
+            // the teaser is HTML: its plain text, entities included (&amp; -> &)
+            $meta_description = html_entity_decode($meta_description, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
     } else {
         $meta_description = $_POST['meta_description'];
     }
 
-    $values['meta_title'] = se_return_clean_value($meta_title);
-    $values['meta_description'] = se_return_clean_value($meta_description);
+    if($raw) {
+        $values['meta_title'] = se_clean_text($meta_title);
+        $values['meta_description'] = se_clean_text($meta_description);
+    } else {
+        $values['meta_title'] = se_return_clean_value($meta_title);
+        $values['meta_description'] = se_return_clean_value($meta_description);
+    }
 
     // uuid is not part of the form, so new events never got one. Keep the
     // existing one on update (or generate one if it is missing), generate a
@@ -237,16 +251,19 @@ if(isset($_POST['save_post'])) {
         $inputs[$k] = "$value";
     }
 
+    // se_log_content() decodes the label - the title html-encoded in both states
+    $log_title = se_esc(se_db_text('se_events', $inputs['title'] ?? ''));
+
     if($_POST['save_post'] == 'update') {
         $db_posts->update("se_events", $inputs, [
             "id" => $id
         ]);
-        se_log_content('update', 'event', (int) $id, (string) ($inputs['title'] ?? ''));
+        se_log_content('update', 'event', (int) $id, $log_title);
         show_toast($lang['msg_success_db_changed'],'success');
     } else {
         $db_posts->insert("se_events", $inputs);
         $id = $db_posts->id();
-        se_log_content('create', 'event', (int) $id, (string) ($inputs['title'] ?? ''));
+        se_log_content('create', 'event', (int) $id, $log_title);
         show_toast($lang['msg_success_new_record'],'success');
         // continue on the edit form, a second click on "save" must update instead of insert again
         header( "HX-Redirect: /admin/events/edit/$id/");

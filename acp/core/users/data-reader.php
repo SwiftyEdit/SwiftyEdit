@@ -33,6 +33,10 @@ if($_REQUEST['action'] == "list_users") {
         $this_filter = explode(" ",$match_str);
         foreach($this_filter as $f) {
             if($f == "") { continue; }
+            // the filter terms are html-encoded (sanitizeUserInputs), a converted table holds raw text
+            if(se_db_is_raw('se_user')) {
+                $f = htmlspecialchars_decode($f, ENT_QUOTES);
+            }
             $filter_by_str = [
                 "OR" => [
                     "user_nick[~]" => "%$f%",
@@ -142,7 +146,7 @@ if($_REQUEST['action'] == "list_users") {
         ];
         $label = $labelMap[$user['user_verified']] ?? '';
 
-        $names = sanitizeUserInputs($user['user_firstname']). ' '.sanitizeUserInputs($user['user_lastname']);
+        $names = se_esc(se_db_text('se_user', $user['user_firstname']).' '.se_db_text('se_user', $user['user_lastname']));
 
         echo '<tr>';
         echo '<td>'.$user['user_id'].'</td>';
@@ -151,10 +155,10 @@ if($_REQUEST['action'] == "list_users") {
         if(($user['user_2fa_method'] ?? '') !== '') {
             $twofa_badge = ' <span class="text-success" title="'.htmlspecialchars($lang['users_2fa_set_up'], ENT_QUOTES).'">'.$icon['shield_lock'].'</span>';
         }
-        echo '<td><span class="'.$label.' fs-6">'.$icon['circle_fill'].'</span> '.$user['user_nick'].$twofa_badge.'</td>';
+        echo '<td><span class="'.$label.' fs-6">'.$icon['circle_fill'].'</span> '.se_esc($user['user_nick']).$twofa_badge.'</td>';
         echo '<td>'.se_format_datetime($user['user_registerdate']).'</td>';
         echo '<td>'.$names.'</td>';
-        echo '<td>'.$user['user_mail'].'</td>';
+        echo '<td>'.se_esc(se_db_text('se_user', $user['user_mail'])).'</td>';
         echo '<td>';
         echo '<form action="/admin/users/edit/" method="post">';
         echo '<button name="user_id" value="'.$user['user_id'].'" class="btn btn-default text-success">'.$icon['edit'].'</button>';

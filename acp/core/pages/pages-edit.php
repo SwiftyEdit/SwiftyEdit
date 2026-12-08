@@ -49,8 +49,9 @@ if(isset($_POST['duplicate_id']) && is_numeric($_POST['duplicate_id'])) {
 }
 
 /*
- * $get_page is the stored (html-encoded) row, page-values.php of the themes
- * reads it as global (see docs/v2/en/09-01-00-themes.md)
+ * $get_page is the stored row - raw text once se_pages is converted.
+ * page-values.php of the themes reads it as global in the html-encoded form
+ * it knows (see docs/v2/en/09-01-00-themes.md and the theme tab below)
  */
 $get_page = [];
 if($get_page_id !== null) {
@@ -74,8 +75,13 @@ $record_data = $get_page;
 // the page that is saved, null for new pages and duplicates
 $current_page_id = is_int($form_mode) ? $form_mode : null;
 
-// stored value of a column, the form helpers print it as it is (html-encoded)
+// stored value of a column, the form helpers print it as it is - for the URL
+// fields (permalinks, redirect, funnel URIs), which are still stored html-encoded
 $stored = static fn(string $column): string => (string) ($get_page[$column] ?? '');
+// text column as plain text (raw once the table is converted, html-encoded before)
+$text = static fn(string $column): string => se_db_text('se_pages', $get_page[$column] ?? '');
+// text column for the form helpers, which print the values as they are
+$field = static fn(string $column): string => se_esc($text($column));
 // decoded value of a column, Twig escapes on output
 $decode = static fn($value): string => html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8');
 
@@ -83,7 +89,7 @@ $page_language = $stored('page_language') ?: $languagePack;
 
 /* info tab */
 
-$page_canonical_url = $stored('page_canonical_url');
+$page_canonical_url = $field('page_canonical_url');
 if($page_canonical_url == '' && $stored('page_permalink') != '') {
     $page_canonical_url = rtrim($se_base_url, '/') . '/' . ltrim($stored('page_permalink'), '/');
 }
@@ -96,19 +102,19 @@ foreach($se_page_types as $page_type) {
 $inputs = [];
 $inputs['linkname'] = se_print_form_input([
     "input_name" => "page_linkname",
-    "input_value" => $stored('page_linkname'),
+    "input_value" => $field('page_linkname'),
     "label" => $lang['label_pages_link_name'],
     "type" => "text"
 ]);
 $inputs['classes'] = se_print_form_input([
     "input_name" => "page_classes",
-    "input_value" => $stored('page_classes'),
+    "input_value" => $field('page_classes'),
     "label" => $lang['label_pages_classes'],
     "type" => "text"
 ]);
 $inputs['target'] = se_print_form_input([
     "input_name" => "page_target",
-    "input_value" => $stored('page_target'),
+    "input_value" => $field('page_target'),
     "label" => "target",
     "options" => ["_self" => "_self", "_blank" => "_blank", "_parent" => "_parent", "_top" => "_top"],
     "type" => "select"
@@ -134,7 +140,7 @@ $inputs['canonical_url'] = se_print_form_input([
 ]);
 $inputs['content_tags'] = se_print_form_input([
     "input_name" => "content_tags",
-    "input_value" => se_tags_csv_for_content('page', (int) $current_page_id),
+    "input_value" => se_esc(se_tags_csv_for_content('page', (int) $current_page_id)),
     "label" => $lang['label_tags'],
     "input_classes" => "form-control tags",
     "type" => "text"
@@ -142,13 +148,13 @@ $inputs['content_tags'] = se_print_form_input([
 $inputs['custom_row'] = se_print_row([
     se_print_form_input([
         "input_name" => "page_custom_id",
-        "input_value" => $stored('page_custom_id'),
+        "input_value" => $field('page_custom_id'),
         "label" => $lang['label_pages_custom_id'],
         "type" => "text"
     ]),
     se_print_form_input([
         "input_name" => "page_custom_classes",
-        "input_value" => $stored('page_custom_classes'),
+        "input_value" => $field('page_custom_classes'),
         "label" => $lang['label_pages_custom_classes'],
         "type" => "text"
     ]),
@@ -161,7 +167,7 @@ $inputs['custom_row'] = se_print_row([
 ]);
 $inputs['type_of_use'] = se_print_form_input([
     "input_name" => "page_type_of_use",
-    "input_value" => $stored('page_type_of_use'),
+    "input_value" => $field('page_type_of_use'),
     "label" => $lang['label_pages_type_of_use'],
     "icon" => $icon['signpost'],
     "help" => se_print_docs_link('02-00-pages.md', null, 'page-usage', 'btn btn-default'),
@@ -217,20 +223,20 @@ $inputs['content'] = se_print_form_input(se_build_page_content_field($get_page, 
 
 $inputs['title'] = se_print_form_input([
     "input_name" => "page_title",
-    "input_value" => $stored('page_title'),
+    "input_value" => $field('page_title'),
     "label" => $lang['label_title'],
     "type" => "text"
 ]);
 $inputs['meta_description'] = se_print_form_input([
     "input_name" => "page_meta_description",
-    "input_value" => $stored('page_meta_description'),
+    "input_value" => $field('page_meta_description'),
     "input_classes" => "form-control count-chars",
     "label" => $lang['label_description'],
     "type" => "textarea"
 ]);
 $inputs['keywords'] = se_print_form_input([
     "input_name" => "page_meta_keywords",
-    "input_value" => $stored('page_meta_keywords'),
+    "input_value" => $field('page_meta_keywords'),
     "input_classes" => "form-control tags",
     "label" => $lang['label_keywords'],
     "form_text" => $lang['label_pages_keywords_help'],
@@ -238,7 +244,7 @@ $inputs['keywords'] = se_print_form_input([
 ]);
 $inputs['author'] = se_print_form_input([
     "input_name" => "page_meta_author",
-    "input_value" => $stored('page_meta_author'),
+    "input_value" => $field('page_meta_author'),
     "label" => $lang['label_author'],
     "type" => "text"
 ]);
@@ -273,7 +279,7 @@ foreach(se_page_robots_rules() as $robot) {
 
 // thumbnails, stored html-encoded and separated by <->
 $images = [];
-foreach(array_filter(explode('<->', $decode($stored('page_thumbnail')))) as $image) {
+foreach(array_filter(explode('<->', $text('page_thumbnail'))) as $image) {
     $image_src = str_replace('../content/', '/', $image); // old path from SwiftyEdit 1.x
     $image_src = str_replace('../images/', '/images/', $image_src);
     $images[] = [
@@ -348,13 +354,17 @@ $theme_values = null;
 foreach(['page-values.php', 'page_values.php'] as $file) {
     $injector = SE_PUBLIC.'/assets/themes/'.basename($page_theme).'/php/'.$file;
     if(is_file($injector)) {
-        // own scope, the file only sees its globals (global $get_page)
-        $include_injector = static function(string $file): string {
+        // own scope, the file only sees its globals (global $get_page) -
+        // in the html-encoded form the themes know, see se_page_legacy_row()
+        $include_injector = static function(string $file, array $page): string {
+            $raw_page = $GLOBALS['get_page'] ?? [];
+            $GLOBALS['get_page'] = $page;
             ob_start();
             include $file;
+            $GLOBALS['get_page'] = $raw_page;
             return (string) ob_get_clean();
         };
-        $theme_values = $include_injector($injector);
+        $theme_values = $include_injector($injector, se_page_legacy_row($get_page));
         break;
     }
 }
@@ -393,7 +403,7 @@ $categories = [];
 foreach(se_get_categories() as $category) {
     $categories[] = [
         'hash' => $category['cat_hash'],
-        'name' => $decode($category['cat_name']),
+        'name' => se_db_text('se_categories', $category['cat_name']),
         'lang' => $category['cat_lang'],
         'checked' => in_array($category['cat_hash'], $checked_categories)
     ];
@@ -410,7 +420,7 @@ foreach(se_get_all_addons() as $addon_folder => $addon) {
     $addon_options[] = [
         'value' => $addon_folder,
         'label' => $addon['addon']['name'],
-        'selected' => ($addon_folder == $stored('page_modul'))
+        'selected' => ($addon_folder == $text('page_modul'))
     ];
 }
 
@@ -493,7 +503,7 @@ $header_url = rtrim($se_base_url, '/') . '/' . ltrim($stored('page_permalink'), 
 
 $header = [
     'mode' => ($current_page_id !== null) ? 'edit' : (isset($_POST['duplicate_id']) ? 'duplicate' : 'new'),
-    'title' => $decode($stored('page_linkname') ?: $stored('page_title')),
+    'title' => $text('page_linkname') ?: $text('page_title'),
     'status' => $stored('page_status'),
     'status_label' => $status_labels[$stored('page_status')] ?? '',
     'url' => $header_url,

@@ -7,8 +7,30 @@
  */
 
 /**
+ * a row of se_snippets in the stored format from before raw data storage:
+ * themes, handlers and plugins got the text fields of snippets html-encoded
+ * (htmlspecialchars), the titles of shop features and options with
+ * htmlentities. Rows of an unconverted table are returned unchanged.
+ * Transitional, remove in V3.
+ *
+ * @param array $snippet
  * @return array
- * get all keywords
+ */
+function se_snippet_legacy_row(array $snippet): array {
+    if(in_array($snippet['snippet_type'] ?? '', ['post_feature', 'post_option'], true)) {
+        return se_db_legacy_row('se_snippets', $snippet, ['snippet_title' => 'entities']);
+    }
+    return se_db_legacy_row('se_snippets', $snippet, [
+        'snippet_title' => 'chars', 'snippet_keywords' => 'chars', 'snippet_label' => 'chars',
+        'snippet_classes' => 'chars', 'snippet_permalink' => 'chars',
+        'snippet_permalink_name' => 'chars', 'snippet_permalink_title' => 'chars',
+        'snippet_permalink_classes' => 'chars'
+    ]);
+}
+
+/**
+ * @return array
+ * get all keywords as they are stored (raw once se_snippets is converted)
  * key is the keyword, value the counter
  */
 function se_get_snippet_keywords() {

@@ -17,28 +17,37 @@
 $database = 'content';
 $table_name = 'se_orders';
 
-$cols = array(
-  "id"  => 'INTEGER(12) NOT NULL PRIMARY KEY AUTO_INCREMENT',
-  "uuid" => "VARCHAR(36) NOT NULL DEFAULT ''",
-  "user_id"  => 'INTEGER(12)',
-  "order_nbr"  => "VARCHAR(25) NOT NULL DEFAULT ''",
-  "order_time"  => 'INTEGER(12)',
-  "order_shipping_address"  => "VARCHAR(255) NOT NULL DEFAULT ''",
-  "order_invoice_address"  => "VARCHAR(255) NOT NULL DEFAULT ''",
-  "order_invoice_mail"  => "VARCHAR(100) NOT NULL DEFAULT ''",
-  "order_status"  => 'INTEGER(12)',
-  "order_status_shipping"  => 'INTEGER(12)',
-  "order_status_payment"  => 'INTEGER(12)',
-  "order_currency"  => "VARCHAR(100) NOT NULL DEFAULT ''",
-  "order_price_total"  => "VARCHAR(100) NOT NULL DEFAULT ''",
-  "order_products" => "LONGTEXT NOT NULL DEFAULT ''",
-  "order_shipping_type"  => "VARCHAR(100) NOT NULL DEFAULT ''",
-  "order_shipping_costs"  => "VARCHAR(100) NOT NULL DEFAULT ''",
-  "order_payment_type"  => "VARCHAR(100) NOT NULL DEFAULT ''",
-  "order_payment_costs"  => "VARCHAR(100) NOT NULL DEFAULT ''",
-  "order_user_comment" => "LONGTEXT NOT NULL DEFAULT ''",
-  "order_admin_comment" => "LONGTEXT NOT NULL DEFAULT ''",
-  "order_withdrawal_requested" => 'INTEGER(12)'
+$columns = array(
+    "id" => ['sql' => 'INTEGER(12) NOT NULL PRIMARY KEY AUTO_INCREMENT', 'type' => 'int'],
+    "uuid" => ['sql' => "VARCHAR(36) NOT NULL DEFAULT ''", 'type' => 'raw'],
+    // NULL for guest orders
+    "user_id" => ['sql' => 'INTEGER(12)', 'type' => 'raw'],
+    "order_nbr" => ['sql' => "VARCHAR(25) NOT NULL DEFAULT ''", 'type' => 'raw'],
+    "order_time" => ['sql' => 'INTEGER(12)', 'type' => 'int'],
+    // plain text, one address line per row (see se_order_legacy_row())
+    "order_shipping_address" => ['sql' => "VARCHAR(255) NOT NULL DEFAULT ''", 'type' => 'text_multiline'],
+    "order_invoice_address" => ['sql' => "VARCHAR(255) NOT NULL DEFAULT ''", 'type' => 'text_multiline'],
+    "order_invoice_mail" => ['sql' => "VARCHAR(100) NOT NULL DEFAULT ''", 'type' => 'text'],
+    "order_status" => ['sql' => 'INTEGER(12)', 'type' => 'int'],
+    "order_status_shipping" => ['sql' => 'INTEGER(12)', 'type' => 'int'],
+    "order_status_payment" => ['sql' => 'INTEGER(12)', 'type' => 'int'],
+    "order_currency" => ['sql' => "VARCHAR(100) NOT NULL DEFAULT ''", 'type' => 'raw'],
+    "order_price_total" => ['sql' => "VARCHAR(100) NOT NULL DEFAULT ''", 'type' => 'raw'],
+    // JSON of the cart items - title, product number, options comment and its
+    // label are raw text, options stay html (see se_order_products_map())
+    "order_products" => ['sql' => "LONGTEXT NOT NULL DEFAULT ''", 'type' => 'raw'],
+    "order_shipping_type" => ['sql' => "VARCHAR(100) NOT NULL DEFAULT ''", 'type' => 'raw'],
+    "order_shipping_costs" => ['sql' => "VARCHAR(100) NOT NULL DEFAULT ''", 'type' => 'raw'],
+    "order_payment_type" => ['sql' => "VARCHAR(100) NOT NULL DEFAULT ''", 'type' => 'raw'],
+    "order_payment_costs" => ['sql' => "VARCHAR(100) NOT NULL DEFAULT ''", 'type' => 'raw'],
+    "order_user_comment" => ['sql' => "LONGTEXT NOT NULL DEFAULT ''", 'type' => 'text_multiline'],
+    "order_admin_comment" => ['sql' => "LONGTEXT NOT NULL DEFAULT ''", 'type' => 'text_multiline'],
+    // NULL or 0 if there is no withdrawal request
+    "order_withdrawal_requested" => ['sql' => 'INTEGER(12)', 'type' => 'raw']
 );
+$columns_since = '2026_12_08_000003_raw_carts_orders';
 
-?>
+// Legacy format (column => SQL) for code that still reads $cols - the ACP
+// updater runs the previous version's code against these files. Plain PHP
+// only here, no se_* functions. Remove once nothing reads $cols anymore (V3).
+$cols = array_map(static fn(array $column): string => $column['sql'], $columns);

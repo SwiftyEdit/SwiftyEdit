@@ -76,13 +76,13 @@ if($is_image) {
 }
 
 /*
- * se_write_media_data() stores the values html-encoded
- * (se_return_clean_value), decode them here because Twig escapes on output
+ * raw text once se_media is converted, html-encoded before
+ * (se_return_clean_value) - Twig escapes on output
  */
 $media_fields = ['title','alt','priority','keywords','url','text','license','credit','version','notes'];
 $media = [];
 foreach($media_fields as $field) {
-    $media[$field] = html_entity_decode((string) ($media_data['media_'.$field] ?? ''), ENT_QUOTES, 'UTF-8');
+    $media[$field] = se_db_text('se_media', $media_data['media_'.$field] ?? '');
 }
 
 // labels
@@ -91,7 +91,7 @@ $labels = [];
 foreach($se_labels as $label) {
     $labels[] = [
         'id' => $label['label_id'],
-        'title' => html_entity_decode((string) $label['label_title'], ENT_QUOTES, 'UTF-8'),
+        'title' => se_db_text('se_labels', $label['label_title']),
         'color' => $label['label_color'],
         'checked' => in_array((string) $label['label_id'], $checked_labels)
     ];

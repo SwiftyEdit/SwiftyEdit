@@ -224,6 +224,29 @@ function se_sanitize_fields(array $fields, ?array $source = null): array {
 }
 
 /**
+ * Read a fixed list of fields from user input (default $_POST) as typed, for
+ * tables that store raw text (see se_db_is_raw()) - the field types clean the
+ * values on write, escaping happens on output. Missing fields and non-string
+ * values become an empty string.
+ *
+ * @param array $fields field names
+ * @param array|null $source defaults to $_POST
+ * @return array<string, string>
+ */
+function se_raw_fields(array $fields, ?array $source = null): array {
+
+	$source = $source ?? $_POST;
+	$data = [];
+
+	foreach ($fields as $field) {
+		$value = $source[$field] ?? '';
+		$data[$field] = is_string($value) ? trim($value) : '';
+	}
+
+	return $data;
+}
+
+/**
  * Clean HTML from a WYSIWYG field with HTMLPurifier - removes scripts,
  * event handlers, javascript: links and other active content, keeps the
  * usual formatting (links, images, tables, inline styles, ids, classes).
@@ -337,6 +360,10 @@ function se_sanitize_page_inputs($data) {
 
     global $se_settings, $db_content;
 
+    // a converted se_pages stores the texts as typed (escaped on output),
+    // before that they were stored with htmlentities (se_return_clean_value)
+    $raw = se_db_is_raw('se_pages');
+
     foreach($data as $key => $val) {
 
         // main content
@@ -350,8 +377,14 @@ function se_sanitize_page_inputs($data) {
             || $key == 'page_meta_keywords' || $key == 'page_meta_author'
             || $key == 'page_meta_description' || $key == 'page_modul'
             || $key == 'page_language' || $key == 'page_status' || $key == 'page_type_of_use'
-            || $key == 'page_funnel_uri' || $key == 'page_target' || $key == 'page_template_stylesheet'
+            || $key == 'page_target' || $key == 'page_template_stylesheet'
             || $key == 'page_canonical_url') {
+            $sanitized[$key] = $raw ? se_clean_text($val) : se_return_clean_value($val);
+        }
+
+        // funnel URIs: compared with the requested URL, not converted yet
+        // (like the permalinks below)
+        if($key == 'page_funnel_uri') {
             $sanitized[$key] = se_return_clean_value($val);
         }
 
@@ -390,7 +423,7 @@ function se_sanitize_page_inputs($data) {
                 $pt = $_POST['picker_0'];
                 $page_thumbnail = $pt[0];
             }
-            $sanitized['page_thumbnail'] = se_return_clean_value($page_thumbnail);
+            $sanitized['page_thumbnail'] = $raw ? se_clean_text($page_thumbnail) : se_return_clean_value($page_thumbnail);
         }
 
         // password
@@ -490,7 +523,8 @@ function se_sanitize_page_inputs($data) {
             if(is_array($val)) {
                 $theme_values = [];
                 foreach($val as $k => $v) {
-                    $theme_values[$k] = htmlentities(stripslashes($v), ENT_QUOTES);
+                    // raw: as entered (e.g. the HTML of a teaser editor)
+                    $theme_values[$k] = $raw ? (string) $v : htmlentities(stripslashes($v), ENT_QUOTES);
                 }
                 $sanitized['page_template_values'] = json_encode($theme_values,JSON_UNESCAPED_UNICODE);
             }
@@ -683,15 +717,17 @@ function se_is_bot(): bool {
 
 /**
  * generate a slug from string,
- * for example, from a product title
+ * for example, from the title of a product filter
  *
- * @param string $title
+ * @param string $title plain text, not html-encoded
  * @param string $fallback
  * @return string
  */
 function se_generate_slug(string $title, string $fallback = 'unknown'): string
 {
-    $slug = strtolower(trim($title));
+    // mb_strtolower: strtolower() leaves Ä, Ö, Ü as they are, they would not be
+    // replaced below and then removed as "not a-z" (Öko -> ko)
+    $slug = mb_strtolower(trim($title), 'UTF-8');
 
     // Replace German umlauts and ß
     $slug = str_replace(
@@ -700,20 +736,27 @@ function se_generate_slug(string $title, string $fallback = 'unknown'): string
         $slug
     );
 
-    // Transliterate (fallback for other chars)
-    $slug = iconv('UTF-8', 'ASCII//TRANSLIT', $slug);
+    // Characters without an ASCII form (e.g. emoji, non-latin scripts) would make
+    // iconv fail for the whole string (-> fallback), they become separators first
+    $slug = preg_replace('/[^\p{Latin}\p{N}]+/u', ' ', $slug) ?? $slug; // null: invalid UTF-8
+
+    // Transliterate other accents (café -> cafe) - iconv may add marks like ' or ?
+    // on some systems (caf'e). The title's own punctuation is a blank already,
+    // so these marks come from iconv and are removed, not turned into dashes
+    $transliterated = iconv('UTF-8', 'ASCII//TRANSLIT', $slug);
+    if ($transliterated !== false) {
+        $slug = strtolower(str_replace(["'", '"', '`', '^', '~', '?'], '', $transliterated));
+    }
 
     // Replace everything that's not a-z or 0-9 with "-"
-    $slug = preg_replace('/[^a-z0-9]+/', '-', $slug);
-
-    // Collapse multiple dashes
-    $slug = preg_replace('/-+/', '-', $slug);
+    // (this also collapses multiple dashes)
+    $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
 
     // Trim dashes
     $slug = trim($slug, '-');
 
     // Fallback if empty
-    if ($slug === '' || $slug === false) {
+    if ($slug === '') {
         $slug = $fallback;
     }
 

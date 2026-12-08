@@ -213,6 +213,7 @@ function breadcrumbs_menu(): array {
         if (!is_array($get_page_info)) {
             $get_page_info = [];
         }
+        $get_page_info = se_page_legacy_row($get_page_info);
 
         if(($get_page_info['page_linkname'] ?? '') != '') {
             $label = $get_page_info['page_linkname'];

@@ -29,12 +29,12 @@ if($_REQUEST['action'] == 'list') {
     $categories = [];
     foreach(se_get_categories() as $category) {
 
-        $name = $decode($category['cat_name']);
-        $title = $decode($category['cat_title']);
+        $name = se_db_text('se_categories', $category['cat_name']);
+        $title = se_db_text('se_categories', $category['cat_title']);
         // the teaser is stored as html (se_purify_html), the list shows it as plain text
         $teaser = trim(preg_replace('/\s+/', ' ', $decode(strip_tags((string) $category['cat_teaser']))));
 
-        $haystack = implode(' ', [$name, $title, $teaser, $decode($category['cat_description']), $category['cat_name_clean']]);
+        $haystack = implode(' ', [$name, $title, $teaser, se_db_text('se_categories', $category['cat_description']), $category['cat_name_clean']]);
         foreach($keywords as $keyword) {
             if(mb_stripos($haystack, $keyword) === false) {
                 continue 2;

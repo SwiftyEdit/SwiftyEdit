@@ -87,7 +87,7 @@ if(isset($_POST['delete_snippet'])) {
 
     if(($cnt_changes->rowCount()) > 0) {
         show_toast($lang['msg_info_data_deleted'],'success');
-        se_log_content('delete', 'snippet', $delete_id, (string) ($deleted_snippet['snippet_title'] ?? ''), (string) ($deleted_snippet['snippet_name'] ?? ''));
+        se_log_content('delete', 'snippet', $delete_id, se_esc(se_db_text('se_snippets', $deleted_snippet['snippet_title'] ?? '')), (string) ($deleted_snippet['snippet_name'] ?? ''));
         header( "HX-Redirect: /admin/snippets/");
     }
 }
@@ -95,20 +95,27 @@ if(isset($_POST['delete_snippet'])) {
 // save or update snippets
 if(isset($_POST['save_snippet'])) {
 
+    // a converted table stores the text as typed (escaped on output), before
+    // that the fields were stored html-encoded
+    $raw = se_db_is_raw('se_snippets');
+    $text_from_post = static fn(string $field): string => $raw
+        ? se_clean_text($_POST[$field] ?? '')
+        : (string) sanitizeUserInputs((string) ($_POST[$field] ?? ''));
+
     $snippet_name = clean_filename($_POST['snippet_name']);
-    $snippet_title = sanitizeUserInputs($_POST['snippet_title']);
-    $snippet_keywords = sanitizeUserInputs($_POST['snippet_keywords']);
+    $snippet_title = $text_from_post('snippet_title');
+    $snippet_keywords = $text_from_post('snippet_keywords');
     // whitelist - the language becomes part of the cache file name below
     $snippet_lang = (string) ($_POST['snippet_lang'] ?? '');
     if(!in_array($snippet_lang, $lang_codes, true)) {
         $snippet_lang = $languagePack;
     }
-    $snippet_label = sanitizeUserInputs($_POST['snippet_label']);
-    $snippet_classes = sanitizeUserInputs($_POST['snippet_classes']);
-    $snippet_permalink = sanitizeUserInputs($_POST['snippet_permalink']);
-    $snippet_permalink_title = sanitizeUserInputs($_POST['snippet_permalink_title']);
-    $snippet_permalink_name = sanitizeUserInputs($_POST['snippet_permalink_name']);
-    $snippet_permalink_classes = sanitizeUserInputs($_POST['snippet_permalink_classes']);
+    $snippet_label = $text_from_post('snippet_label');
+    $snippet_classes = $text_from_post('snippet_classes');
+    $snippet_permalink = $text_from_post('snippet_permalink');
+    $snippet_permalink_title = $text_from_post('snippet_permalink_title');
+    $snippet_permalink_name = $text_from_post('snippet_permalink_name');
+    $snippet_permalink_classes = $text_from_post('snippet_permalink_classes');
 
 
     $snippet_priority = (int) $_POST['snippet_priority'];
@@ -163,20 +170,14 @@ if(isset($_POST['save_snippet'])) {
         "snippet_permalink_classes" => $snippet_permalink_classes
     ];
 
-    // check for cache directory
-    if(!is_dir(SE_CONTENT . '/cache/snippets')) {
-        mkdir(SE_CONTENT . '/cache/snippets', SE_DIR_PERMISSIONS, true);
-    }
-
-    // cache snippet as JSON in /cache/snippets/$snippet_name+$lang
-    $file = SE_CONTENT . '/cache/snippets/'.$snippet_name.'_'.$snippet_lang.'.json';
-    file_put_contents($file, json_encode($insert_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+    // the activity log decodes its labels
+    $log_title = se_esc(se_db_text('se_snippets', $snippet_title));
 
     // create new snippet
     if($_POST['save_snippet'] == 'new') {
         $data = $db_content->insert("se_snippets", $insert_data);
         $new_id = $db_content->id();
-        se_log_content('create', 'snippet', (int) $new_id, $snippet_title, $snippet_name);
+        se_log_content('create', 'snippet', (int) $new_id, $log_title, $snippet_name);
         show_toast($lang['msg_success_new_record'],'success');
         header( 'HX-REDIRECT: /admin/snippets/edit/'.$new_id.'/');
     }
@@ -187,7 +188,20 @@ if(isset($_POST['save_snippet'])) {
         $data = $db_content->update("se_snippets", $insert_data,[
             "snippet_id" => $snippet_id
         ]);
-        se_log_content('update', 'snippet', $snippet_id, $snippet_title, $snippet_name);
+        se_log_content('update', 'snippet', $snippet_id, $log_title, $snippet_name);
         show_toast($lang['msg_success_db_changed'],'success');
+    }
+
+    // cache snippet as JSON in /cache/snippets/$snippet_name+$lang - the row as
+    // it was stored (field types applied), se_get_snippet_data() reads it like
+    // a database row; same shape as se_rebuild_all_snippets_cache()
+    $saved_id = isset($new_id) ? (int) $new_id : (int) ($snippet_id ?? 0);
+    $saved_snippet = $saved_id > 0 ? $db_content->get("se_snippets", "*", ["snippet_id" => $saved_id]) : null;
+    if(is_array($saved_snippet)) {
+        if(!is_dir(SE_CONTENT . '/cache/snippets')) {
+            mkdir(SE_CONTENT . '/cache/snippets', SE_DIR_PERMISSIONS, true);
+        }
+        $file = SE_CONTENT . '/cache/snippets/'.$snippet_name.'_'.$snippet_lang.'.json';
+        file_put_contents($file, json_encode($saved_snippet, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
     }
 }

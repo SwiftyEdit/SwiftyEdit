@@ -39,8 +39,9 @@ if (strlen($q) >= 2) {
     // pages
     $pages = $db_content->select("se_pages", ["page_id", "page_title", "page_linkname", "page_authorized_users"], [
         "OR" => [
-            "page_title[~]" => $like,
-            "page_linkname[~]" => $like,
+            // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
+            "page_title[~]" => se_db_is_raw('se_pages') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
+            "page_linkname[~]" => se_db_is_raw('se_pages') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
         ],
         "LIMIT" => $limit
     ]);
@@ -51,8 +52,7 @@ if (strlen($q) >= 2) {
             $authorized_users = array_filter(explode(",", $page['page_authorized_users']));
             $can_edit = se_hasPermission('drm_acp_editpages') || in_array($_SESSION['user_nick'], $authorized_users, true);
             $items[] = [
-                'label' => $page['page_title'] !== '' ? $page['page_title'] : $page['page_linkname'],
-                // page_title is already sanitized at save time, like every other ACP list prints it unescaped
+                'label' => se_esc(se_db_text('se_pages', $page['page_title'] !== '' ? $page['page_title'] : $page['page_linkname'])),
                 'raw_label' => true,
                 'href' => $can_edit ? '/admin/pages/edit/'.$page['page_id'].'/' : null,
             ];
@@ -63,7 +63,8 @@ if (strlen($q) >= 2) {
     // snippets - list itself is unrestricted, same as snippets-list.php
     $snippets = $db_content->select("se_snippets", ["snippet_id", "snippet_title", "snippet_name"], [
         "OR" => [
-            "snippet_title[~]" => $like,
+            // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
+            "snippet_title[~]" => se_db_is_raw('se_snippets') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
             "snippet_name[~]" => $like,
         ],
         "LIMIT" => $limit
@@ -73,7 +74,7 @@ if (strlen($q) >= 2) {
         $items = [];
         foreach ($snippets as $snippet) {
             $items[] = [
-                'label' => $snippet['snippet_title'] !== '' ? $snippet['snippet_title'] : $snippet['snippet_name'],
+                'label' => $snippet['snippet_title'] !== '' ? se_esc(se_db_text('se_snippets', $snippet['snippet_title'])) : $snippet['snippet_name'],
                 'raw_label' => true,
                 // snippets-edit.php only reads the id from $_POST, there is no GET route
                 'form_action' => '/admin/snippets/edit/',
@@ -88,8 +89,9 @@ if (strlen($q) >= 2) {
     if (se_hasPermission('drm_can_publish')) {
         $products = $db_posts->select("se_products", ["id", "title", "product_number"], [
             "OR" => [
-                "title[~]" => $like,
-                "product_number[~]" => $like,
+                // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
+                "title[~]" => se_db_is_raw('se_products') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
+                "product_number[~]" => se_db_is_raw('se_products') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
             ],
             "LIMIT" => $limit
         ]);
@@ -98,7 +100,7 @@ if (strlen($q) >= 2) {
             $items = [];
             foreach ($products as $product) {
                 $items[] = [
-                    'label' => $product['title'] !== '' ? $product['title'] : $product['product_number'],
+                    'label' => se_esc(se_db_text('se_products', $product['title'] !== '' ? $product['title'] : $product['product_number'])),
                     'raw_label' => true,
                     'href' => '/admin/shop/edit/'.$product['id'].'/',
                 ];
@@ -109,8 +111,9 @@ if (strlen($q) >= 2) {
 
     // blog posts
     if (se_hasPermission('drm_can_publish')) {
+        // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
         $posts = $db_posts->select("se_posts", ["post_id", "post_title"], [
-            "post_title[~]" => $like,
+            "post_title[~]" => se_db_is_raw('se_posts') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
             "LIMIT" => $limit
         ]);
 
@@ -118,7 +121,7 @@ if (strlen($q) >= 2) {
             $items = [];
             foreach ($posts as $post) {
                 $items[] = [
-                    'label' => $post['post_title'],
+                    'label' => se_esc(se_db_text('se_posts', $post['post_title'])),
                     'raw_label' => true,
                     'href' => '/admin/blog/edit/'.$post['post_id'].'/',
                 ];
@@ -130,7 +133,7 @@ if (strlen($q) >= 2) {
     // events - events-edit.php only reads the id from $_POST, there is no GET route
     if (se_hasPermission('drm_can_publish')) {
         $events = $db_posts->select("se_events", ["id", "title"], [
-            "title[~]" => $like,
+            "title[~]" => se_db_is_raw('se_events') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
             "LIMIT" => $limit
         ]);
 
@@ -138,7 +141,7 @@ if (strlen($q) >= 2) {
             $items = [];
             foreach ($events as $event) {
                 $items[] = [
-                    'label' => $event['title'],
+                    'label' => se_esc(se_db_text('se_events', $event['title'])),
                     'raw_label' => true,
                     'form_action' => '/admin/events/edit/',
                     'form_field' => 'id',
@@ -157,11 +160,12 @@ if (strlen($q) >= 2) {
                 "user_class[!]" => "deleted",
                 "user_class" => null
             ],
+            // the term is html-encoded (sanitizeUserInputs), a converted table holds raw text
             "OR #search" => [
                 "user_nick[~]" => $like,
-                "user_mail[~]" => $like,
-                "user_firstname[~]" => $like,
-                "user_lastname[~]" => $like,
+                "user_mail[~]" => se_db_is_raw('se_user') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
+                "user_firstname[~]" => se_db_is_raw('se_user') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
+                "user_lastname[~]" => se_db_is_raw('se_user') ? '%'.htmlspecialchars_decode($q, ENT_QUOTES).'%' : $like,
             ],
             "LIMIT" => $limit
         ]);
@@ -169,7 +173,7 @@ if (strlen($q) >= 2) {
         if (!empty($users)) {
             $items = [];
             foreach ($users as $user) {
-                $display_name = trim($user['user_firstname'].' '.$user['user_lastname']);
+                $display_name = trim(se_db_text('se_user', $user['user_firstname']).' '.se_db_text('se_user', $user['user_lastname']));
                 $items[] = [
                     'label' => $display_name !== '' ? $display_name.' ('.$user['user_nick'].')' : $user['user_nick'],
                     'form_action' => '/admin/users/edit/',

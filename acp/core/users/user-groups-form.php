@@ -42,7 +42,9 @@ if(is_int($get_group_id)) {
         if($v == '') {
             continue;
         }
-        $$k = htmlentities(stripslashes($v), ENT_QUOTES, "UTF-8");
+        // printed raw by the form templates - escape the stored text once
+        $text = se_db_is_raw('se_groups') ? (string) $v : stripslashes((string) $v);
+        $$k = htmlentities(se_db_text('se_groups', $text), ENT_QUOTES, "UTF-8");
     }
 
     $array_group_user = explode(" ",$get_group['group_user']);
@@ -116,7 +118,7 @@ foreach ($users as $user) {
 
     $form_tpl .= '<tr>';
     $form_tpl .= '<td>'.se_print_form_input($checkbox).'</td>';
-    $form_tpl .= '<td>'.$user_firstname.' '.$user_lastname.'</td>';
+    $form_tpl .= '<td>'.se_esc(se_db_text('se_user', $user_firstname).' '.se_db_text('se_user', $user_lastname)).'</td>';
     $form_tpl .= '</tr>';
 }
 $form_tpl .= '</table>';

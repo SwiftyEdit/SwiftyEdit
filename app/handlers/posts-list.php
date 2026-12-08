@@ -43,7 +43,8 @@ $posts_filter['status'] = $str_status;
 $posts_filter['categories'] = $page_contents['page_posts_categories'];
 $posts_filter['tag'] = clean_filename($_GET['tag'] ?? '');
 
-$all_categories = se_get_categories();
+// html-encoded like before raw data storage, the theme prints them as they are
+$all_categories = array_map('se_category_for_theme', se_get_categories());
 $array_mod_slug = explode("/", $mod_slug);
 
 $this_page_categories = explode(',',$page_contents['page_posts_categories']);
@@ -357,7 +358,7 @@ foreach($get_posts as $k => $post) {
             ?? ('/' . $swifty_slug . $mod_slug . '?tag=' . urlencode($tag['tag_name_clean']));
         $content_tags[] = array(
             "tag_href" => $tag_href,
-            "tag_title" => $tag['tag_name']
+            "tag_title" => se_tag_name_for_theme($tag)
         );
     }
     $get_posts[$k]['content_tags'] = $content_tags;

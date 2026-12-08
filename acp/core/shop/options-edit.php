@@ -26,14 +26,14 @@ if(is_numeric($last_segment)) {
 }
 
 /*
- * the form helpers print the values as they are: the title is stored
- * html-encoded (se_return_clean_value) and is passed unchanged,
+ * the form helpers print the values as they are: the title is escaped (raw
+ * once the table is converted, html-encoded before),
  * the values are stored as entered (json) and are escaped by Twig
  */
 $inputs = [
     'title' => se_print_form_input([
         "input_name" => "option_title",
-        "input_value" => $option['snippet_title'] ?? '',
+        "input_value" => se_esc(se_db_text('se_snippets', $option['snippet_title'] ?? '')),
         "label" => $lang['label_title'],
         "type" => "text"
     ]),
@@ -59,7 +59,7 @@ $values = json_decode((string) ($option['snippet_content'] ?? ''), true);
 
 // header card above the form (components/edit-header.twig)
 $header = [
-    'title' => html_entity_decode((string) ($option['snippet_title'] ?? ''), ENT_QUOTES, 'UTF-8'),
+    'title' => se_db_text('se_snippets', $option['snippet_title'] ?? ''),
     'language' => (string) ($option['snippet_lang'] ?? '')
 ];
 
