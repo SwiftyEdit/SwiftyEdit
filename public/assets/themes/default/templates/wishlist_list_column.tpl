@@ -16,7 +16,7 @@
                     hx-get="/xhr/se/wishlist/?form=detail&id={$list.id}"
                     hx-target="#wishlist-detail-panel"
                     hx-swap="innerHTML">
-                {$list.name}
+                {$list.name|escape}
                 <span class="badge bg-secondary float-end">{$list.item_count} {$lang_label_wishlist_item_count}</span>
                 {if $list.is_public == 1}
                     <span class="badge bg-success float-end me-1">{$lang_label_wishlist_visibility}</span>
