@@ -341,7 +341,7 @@
         <div class="card mb-3 variants-picker">
             <div class="card-header d-flex justify-content-between">
                 <div>{$lang_label_product_variants}</div>
-                {if $product_lowest_price_gross}
+                {if $product_price_is_from}
                 <div>{$lang_price_tag_label_from} {$product_currency} {$product_lowest_price_gross}</div>
                 {/if}
             </div>

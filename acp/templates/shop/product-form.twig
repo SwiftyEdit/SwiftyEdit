@@ -558,6 +558,12 @@
                                     </div>
                                 </div>
                             </div>
+                            {# warns if another product in the same language uses this slug #}
+                            <div id="slugCheck"
+                                 hx-get="/admin-xhr/shop/read/?action=check_slug"
+                                 hx-include="[name='slug'],[name='product_lang'],[name='edit_id'],[name='parent_id']"
+                                 hx-vals='{"duplicate": "{{ header.mode == 'duplicate' ? 1 : 0 }}"}'
+                                 hx-trigger="load, input changed delay:500ms from:[name='slug'], change from:[name='product_lang']"></div>
 
                             <div class="form-group">
                                 <label>Canonical URL {{ canonical_docs_link|raw }}</label>

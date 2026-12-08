@@ -520,13 +520,26 @@ if($product_data['type'] == 'v') {
         $lowest_post_prices = se_posts_calc_price(str_replace('.', ',', (string) $product_price_range['min']), $tax);
         // structured data of a main product carries the lowest family price
         $product_lowest_price_gross = strip_tags($lowest_post_prices['gross']);
-        // "from <lowest>" in the variants box only if the family has more
-        // than one price (variants or volume discounts). Variant pages show
-        // the price of the opened variant only, without a family "from".
-        if($product_price_range['min'] < $product_price_range['max']) {
-            $smarty->assign('product_lowest_price_net', strip_tags($lowest_post_prices['net']));
-            $smarty->assign('product_lowest_price_gross', $product_lowest_price_gross);
+
+        // the lowest price of the whole family (main product, variants,
+        // volume discounts) for the theme. The core doesn't change the main
+        // price tag, the theme decides where to use it - e.g. as "from"
+        // price when the main product itself can't be bought.
+        // $product_price_is_from: the family has more than one price.
+        // Variant pages get none of this, they show the opened variant only.
+        if ($se_settings['posts_price_mode'] == 1) {
+            $product_lowest_price_tag = $lowest_post_prices['gross'];
+        } else if ($se_settings['posts_price_mode'] == 2) {
+            $product_lowest_price_tag = $lowest_post_prices['net'] . '/' . $lowest_post_prices['gross'];
+        } else {
+            $product_lowest_price_tag = $lowest_post_prices['net'];
         }
+        $smarty->assign('product_lowest_price_tag', $product_lowest_price_tag);
+        $smarty->assign('product_lowest_price_net', strip_tags($lowest_post_prices['net']));
+        $smarty->assign('product_lowest_price_gross', $product_lowest_price_gross);
+        $smarty->assign('product_lowest_amount', $product_price_range['amount']);
+        $smarty->assign('product_lowest_unit', $product_price_range['unit']);
+        $smarty->assign('product_price_is_from', $product_price_range['min'] < $product_price_range['max']);
     }
     $smarty->assign('product_type', "p");
 }
