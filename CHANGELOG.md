@@ -126,6 +126,9 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   the `default` theme as fallback. `[file=…]` falls back to the `download.tpl`
   of the `default` theme as well. Both output nothing for an unknown file
   name instead of PHP warnings (#434, #443 - thanks @codedbyfj)
+- Shortcodes: `[snippet=…]tpl[/snippet]` works again. Titles and links are no
+  longer escaped twice, and the snippet text is shown as HTML (#435, #444 -
+  thanks @codedbyfj)
 
 ## 2.4.1 - 2026-12-08 (Build 26-0244)
 
