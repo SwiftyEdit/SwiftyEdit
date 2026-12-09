@@ -15,7 +15,11 @@ echo '<h5>'.$theme_lang['title_theme_values'].' <small>(Theme: default)</small><
 
 $page_template_data = json_decode($get_page['page_template_values'],true);
 
-$page_template_teaser = html_entity_decode($page_template_data['teaser_text'], ENT_QUOTES | ENT_XML1, 'UTF-8');
+$page_template_teaser = htmlspecialchars(
+    html_entity_decode($page_template_data['teaser_text'] ?? '', ENT_QUOTES | ENT_XML1, 'UTF-8'),
+    ENT_QUOTES,
+    'UTF-8'
+);
 
 $input_wysiwyg_page_teaser = [
     "input_name" => "theme_values[teaser_text]",
