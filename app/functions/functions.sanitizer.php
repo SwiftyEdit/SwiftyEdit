@@ -111,13 +111,31 @@ function se_return_clean_value($string) {
 	return $string;
 }
 
+/**
+ * Characters removed from both stored permalinks and incoming query paths.
+ *
+ * Dots are only removed when saving permalinks; query parsing keeps them for
+ * routes such as "...-123.html".
+ *
+ * @param bool $include_dot Whether to include '.' in the removal list
+ * @return array<int, string>
+ */
+function se_permalink_removed_chars(bool $include_dot = false): array {
+	$chars = array('<', '>', '\\', ';', '@', '(', ')', '`', ',', '%', '$', '&', '\'');
+	if ($include_dot) {
+		$chars[] = '.';
+	}
+	return $chars;
+}
+
 function se_clean_permalink($str) {
 	$str = trim($str);
 	$str = stripslashes($str);
 	$str = strip_tags($str);
 	$str = strtolower($str);
-	$a = array('ä','ö','ü','ß',' + ','//','(',')',';','\'','\\','.','`','<','>','$'); 
-	$b = array('ae','oe','ue','ss','-','/','','','','','','','','','','');
+	$str = str_replace(se_permalink_removed_chars(true), '', $str);
+	$a = array('ä','ö','ü','ß',' + ','//');
+	$b = array('ae','oe','ue','ss','-','/');
 	$str = str_replace($a, $b, $str);
 	$str = preg_replace('/\s/s', '_', $str);  // replace blanks -> '_'
 	$str = htmlentities($str, ENT_QUOTES, "UTF-8");
@@ -132,8 +150,7 @@ function se_clean_query($str) {
 	$str = strtolower($str);
 	
 	/* remove unsecure chars */
-	$remove_chars = array('<','>','\\',';','@','(',')','`',',','%','$');
-	$str = str_replace($remove_chars, "", $str);
+	$str = str_replace(se_permalink_removed_chars(false), '', $str);
 	
 	$a = array('ä','ö','ü','ß','+','//'); 
 	$b = array('ae','oe','ue','ss','-','/');
