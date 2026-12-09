@@ -124,6 +124,7 @@ function se_get_images_data($image,$parameters=NULL) {
 	global $db_content;
 	global $se_template;
 	global $languagePack;
+	global $smarty;
 	
 	$output = [];
 	if($parameters !== NULL) {
@@ -150,19 +151,43 @@ function se_get_images_data($image,$parameters=NULL) {
 	if($data == 'array') {
 		return $imageData;
 	}
-	
-	$img_src = str_replace('../content/images/', '/content/images/', $imageData['media_file']);
-	$tpl = file_get_contents('./styles/'.$se_template.'/templates/image.tpl');
-	$tpl = str_replace('{$image_src}', $img_src, $tpl);
-	$tpl = str_replace('{$image_title}', $imageData['media_title'], $tpl);
-	$tpl = str_replace('{$image_alt}', $imageData['media_alt'], $tpl);
-	$tpl = str_replace('{$image_caption}', $imageData['media_text'], $tpl);
-	$tpl = str_replace('{$image_license}', $imageData['media_license'], $tpl);
-	$tpl = str_replace('{$image_credits}', $imageData['media_credits'], $tpl);
-	$tpl = str_replace('{$image_priority}', $imageData['media_priority'], $tpl);
-	$tpl = str_replace('{$image_link_class}', $aclass, $tpl);
-	$tpl = str_replace('{$image_class}', $iclass, $tpl);
-	
+
+	if(!is_array($imageData)) {
+		return '';
+	}
+
+	$img_src = str_replace(['../content/images/', '../images/'], '/images/', (string) ($imageData['media_file'] ?? ''));
+
+	$vars = [
+		'image_src' => $img_src,
+		'image_title' => $imageData['media_title'] ?? '',
+		'image_alt' => $imageData['media_alt'] ?? '',
+		'image_caption' => $imageData['media_text'] ?? '',
+		'image_license' => $imageData['media_license'] ?? '',
+		'image_credits' => $imageData['media_credit'] ?? '',
+		'image_priority' => $imageData['media_priority'] ?? '',
+		'image_link_class' => $aclass,
+		'image_class' => $iclass,
+	];
+
+	if($smarty instanceof \Smarty\Smarty) {
+		$smarty->assign($vars);
+		return $smarty->fetch('image.tpl');
+	}
+
+	$tpl_path = SE_THEMES . '/' . $se_template . '/templates/image.tpl';
+	if(!is_file($tpl_path)) {
+		$tpl_path = SE_THEMES . '/default/templates/image.tpl';
+	}
+	$tpl = file_get_contents($tpl_path);
+	if($tpl === false) {
+		return '';
+	}
+
+	foreach($vars as $key => $value) {
+		$tpl = str_replace('{$' . $key . '}', (string) $value, $tpl);
+	}
+
 	return $tpl;
 	
 }
@@ -188,18 +213,26 @@ function se_get_files_data($file,$parameters=NULL) {
 			]
 	]);
 	// themes get the stored format from before raw data storage
-	if(is_array($fileData)) {
-		$fileData = se_media_legacy_row($fileData);
+	if(!is_array($fileData)) {
+		return '';
 	}
+	$fileData = se_media_legacy_row($fileData);
 
     $form_action = $swifty_slug;
     $form_action = str_replace('//','/',$form_action);
 	
-	$file_src = str_replace('../content/files/', '/files/', $fileData['media_file']);
-	$tpl = file_get_contents(SE_PUBLIC.'/assets/themes/'.$se_template.'/templates/download.tpl');
+	$file_src = str_replace(['../content/files/', '../files/'], '/files/', (string) ($fileData['media_file'] ?? ''));
+	$tpl_path = SE_THEMES . '/' . $se_template . '/templates/download.tpl';
+	if(!is_file($tpl_path)) {
+		$tpl_path = SE_THEMES . '/default/templates/download.tpl';
+	}
+	$tpl = file_get_contents($tpl_path);
+	if($tpl === false) {
+		return '';
+	}
     $tpl = str_replace('{$form_Action}', $form_action, $tpl);
     $tpl = str_replace('{$csrf_token}', $_SESSION['token'], $tpl);
-	$tpl = str_replace('{$file_src}', $fileData['media_file'], $tpl);
+	$tpl = str_replace('{$file_src}', $file_src, $tpl);
 	$tpl = str_replace('{$file_title}', $fileData['media_title'], $tpl);
 	$tpl = str_replace('{$file_alt}', $fileData['media_alt'], $tpl);
 	$tpl = str_replace('{$file_caption}', html_entity_decode($fileData['media_text']), $tpl);
