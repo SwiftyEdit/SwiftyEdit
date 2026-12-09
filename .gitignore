@@ -115,3 +115,4 @@ public/.htaccess
 
 .claude/settings.local.json
 
+.phpunit.result.cache

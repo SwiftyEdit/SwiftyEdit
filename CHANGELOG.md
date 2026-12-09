@@ -50,6 +50,8 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   `insert()` and `update()` brings the values into the format of their type.
   New functions: `se_esc()`, `se_clean_text()`, `se_field_clean()` and
   `se_register_field_types()` for plugin tables
+- PHPUnit tests: run them with `composer test`. GitHub runs them on every push
+  and pull request (#439, #447 - thanks @codedbyfj)
 
 ### Fixed
 
