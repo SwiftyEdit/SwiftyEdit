@@ -1214,27 +1214,43 @@ function se_get_snippet_data($name, $lang = null) {
  * @return string The rendered template or empty string
  */
 function se_render_snippet_template($snippetData) {
+    global $se_template, $smarty;
+
     if (!is_array($snippetData)) {
         return '';
     }
 
-    // Extract variables safely
-    $snippet_theme = $snippetData['snippet_theme'] ?? '';
-    $snippet_template = $snippetData['snippet_template'] ?? 'snippet.tpl';
+    $snippet_theme = (string) ($snippetData['snippet_theme'] ?? '');
+    $snippet_template = basename((string) ($snippetData['snippet_template'] ?? ''));
+    if ($snippet_template === '') {
+        $snippet_template = 'snippet.tpl';
+    }
 
-    // Determine template file path
-    $template_path = SE_ROOT . '/public/themes/default/templates/snippet.tpl';
+    $target_theme = ($snippet_theme !== '' && $snippet_theme !== 'use_standard')
+        ? basename($snippet_theme)
+        : basename((string) ($se_template ?? 'default'));
 
-    if (!empty($snippet_theme) && $snippet_theme !== 'use_standard') {
-        $custom_path = SE_ROOT . '/public/themes/' . $snippet_theme . '/templates/' . $snippet_template;
-        if (file_exists($custom_path) && is_readable($custom_path)) {
-            $template_path = $custom_path;
+    $candidates = [
+        SE_THEMES . '/' . $target_theme . '/templates/' . $snippet_template,
+        SE_THEMES . '/default/templates/' . $snippet_template,
+        SE_THEMES . '/default/templates/snippet.tpl',
+    ];
+
+    $template_path = '';
+    foreach ($candidates as $candidate) {
+        if (is_file($candidate) && is_readable($candidate)) {
+            $template_path = $candidate;
+            break;
         }
     }
 
-    // Load template
-    if (!file_exists($template_path) || !is_readable($template_path)) {
+    if ($template_path === '') {
         return '';
+    }
+
+    if ($smarty instanceof \Smarty\Smarty) {
+        $smarty->assign(se_get_snippet_template_vars($snippetData));
+        return $smarty->fetch($template_path);
     }
 
     $template_content = file_get_contents($template_path);
@@ -1242,10 +1258,41 @@ function se_render_snippet_template($snippetData) {
         return '';
     }
 
-    // Process template replacements
-    $template_content = se_process_template_replacements($template_content, $snippetData);
+    return se_process_template_replacements($template_content, $snippetData);
+}
 
-    return $template_content;
+/**
+ * Builds template variables for a snippet row.
+ *
+ * Values from se_get_snippet_data() are already escaped by se_snippet_legacy_row(),
+ * except snippet_content which is editor HTML.
+ *
+ * @param array $data The snippet data
+ * @return array<string, string>
+ */
+function se_get_snippet_template_vars(array $data): array {
+    $img_src = '';
+    if (!empty($data['snippet_images'])) {
+        $images = explode('<->', (string) $data['snippet_images']);
+        foreach ($images as $img) {
+            if ($img !== '') {
+                $img_src = str_replace(['../content/', '../images/'], ['/content/', '/images/'], $img);
+                break;
+            }
+        }
+    }
+
+    return [
+        'snippet_img_src' => $img_src,
+        'snippet_title' => (string) ($data['snippet_title'] ?? ''),
+        'snippet_text' => (string) ($data['snippet_content'] ?? ''),
+        'snippet_teaser' => (string) ($data['snippet_teaser'] ?? ''),
+        'snippet_classes' => (string) ($data['snippet_classes'] ?? ''),
+        'snippet_url' => (string) ($data['snippet_permalink'] ?? ''),
+        'snippet_url_name' => (string) ($data['snippet_permalink_name'] ?? ''),
+        'snippet_url_title' => (string) ($data['snippet_permalink_title'] ?? ''),
+        'snippet_url_classes' => (string) ($data['snippet_permalink_classes'] ?? ''),
+    ];
 }
 
 /**
@@ -1256,35 +1303,8 @@ function se_render_snippet_template($snippetData) {
  * @return string The processed template
  */
 function se_process_template_replacements($template, $data) {
-    // Handle images
-    if (!empty($data['snippet_images'])) {
-        $images = explode("<->", $data['snippet_images']);
-        foreach ($images as $img) {
-            if (!empty($img)) {
-                $img = str_replace('../content/', '/content/', $img);
-                $template = str_replace('{$snippet_img_src}', htmlspecialchars($img, ENT_QUOTES, 'UTF-8'), $template);
-                break; // Only replace first occurrence
-            }
-        }
-    }
-
-    // Define replacement mappings
-    $replacements = [
-        '{$snippet_title}' => $data['snippet_title'] ?? '',
-        '{$snippet_text}' => $data['snippet_content'] ?? '',
-        '{$snippet_teaser}' => $data['snippet_teaser'] ?? '',
-        '{$snippet_classes}' => $data['snippet_classes'] ?? '',
-        '{$snippet_url}' => $data['snippet_permalink'] ?? '',
-        '{$snippet_url_name}' => $data['snippet_permalink_name'] ?? '',
-        '{$snippet_url_title}' => $data['snippet_permalink_title'] ?? '',
-        '{$snippet_url_classes}' => $data['snippet_permalink_classes'] ?? '',
-    ];
-
-    // Apply replacements with proper escaping
-    foreach ($replacements as $placeholder => $value) {
-        // Strip slashes and escape for HTML output
-        $safe_value = htmlspecialchars(stripslashes($value), ENT_QUOTES, 'UTF-8');
-        $template = str_replace($placeholder, $safe_value, $template);
+    foreach (se_get_snippet_template_vars($data) as $key => $value) {
+        $template = str_replace('{$' . $key . '}', $value, $template);
     }
 
     return $template;
