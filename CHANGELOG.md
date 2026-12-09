@@ -10,125 +10,98 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 
 ## 2.5.0 - 2026-12-08 (Build 26-0245)
 
-- Raw data storage: categories (name, title, description, keywords), tags
-  (name), labels (title, description), product filters (title), blog posts
-  and events (all text fields), snippets (title, keywords, label, classes,
-  link fields), the titles of product features and options, pages (title,
-  link name, meta data, classes, canonical URL, thumbnails, theme fields - also
-  in the page versions), products (all text fields, canonical/RSS/product
-  URL), comments (name, mail, text), the media library (title, alt text,
-  caption, keywords, link, credits, license, version, notes), price groups
-  (title, unit, unit content), user groups (name, description), the
-  subjects of the mailbox and the RSS feed entries (title, link) store their
-  texts as typed, no longer html-encoded. Escaping happens on output. The update converts the
-  existing data once and saves a copy of the tables as JSON in
-  `data/backups/` first. Characters like `<`, `>`, quotes and `&` are kept as
-  typed instead of being removed or encoded, category teaser and text and
-  filter descriptions stay HTML as before. Teaser, text and price note of
-  posts and events and the texts of products are stored as the HTML of the
-  editor (before: html-encoded HTML); like before, they are not cleaned with
-  HTMLPurifier. The update empties the snippet cache (`data/cache/snippets/`)
-  and the product cache (`data/cache/products/`, not the slug maps), they are
-  filled again when a snippet or product is saved or the cache is rebuilt.
-  Page permalinks, short links, redirects, funnel URIs and translation URLs
-  and the slugs and translation URLs of products stay as they are for now
-- Themes get categories, tag names, filter titles, posts, events, snippets,
-  features, options, pages, products, comments, media, price groups and user groups in the same html-encoded form as before, no
-  changes needed (also `page-values.php` of a theme in the page form).
-  `se_get_post_data()`, `se_get_event_data()`, `se_get_post_entries()`,
-  `se_get_event_entries()`, `se_get_snippet()`, `se_get_posts_features()`,
-  `se_get_posts_options()`, `se_get_shortcodes()`, `se_get_content()`,
-  `se_search_pages()`, `se_get_products()`, `se_get_product_data()`,
-  `se_get_product_data_by_slug()`, `se_get_product_variants()`,
-  `se_search_products()`, `se_get_comments()`, `se_get_comment()`,
-  `se_get_media_data()`, `se_get_media_data_by_id()`, `se_get_price_groups()`,
-  `se_get_price_group_data()`, `se_get_usergroups()`,
-  `se_get_usergroup_by_id()` and the `[image]`/`[file]`
-  shortcodes also still return the encoded form (comments with `<br />`), like the
-  navigation cache and the `page.deleted` hook. Add-ons that read
-  `se_categories`, `se_tags`, `se_labels`, `se_filter`, `se_posts`,
-  `se_events`, `se_snippets`, `se_pages`, `se_pages_cache`, `se_products`,
-  `se_comments`, `se_media`, `se_prices`, `se_groups`, `se_mailbox` or `se_feeds` directly get raw text now and must escape it on
-  output
-- Pages: the search (frontend, page list, ACP live search) finds titles and
-  keywords with umlauts, `&` or quotes; the API returns the canonical URL and
-  more than one thumbnail correctly (before: `&amp;` in the URL, the images
-  separated by an encoded `&lt;-&gt;`)
-- Products: the search (frontend, product list, ACP live search, product
-  picker) finds texts with `&`, `<`, `>`, quotes or accents in the meta data;
-  a variant title taken over from the product title is escaped in the variant
-  list (before: output as HTML). The cache file of a product holds the row as
-  it was stored (before: the form values). Prices are checked on save (field
-  type `price`, decimal comma like `21,84873950`); a delivery time "no
-  specification" is stored as `0`
-- Comments: line breaks are kept as typed and shown again for comments that
-  were edited in the ACP (before: lost on saving there); the ACP list and
-  edit form no longer show `<br />` as text. Name, mail and text are cut by
-  characters, not bytes (a cut could break an umlaut or an encoded `&`).
-  Tags in a comment are kept as text and escaped instead of being removed;
-  the ACP search finds comments with `&` or quotes
-- Media library: `$`, `` ` ``, `{` and `}` in title, alt text and the other
-  fields are kept (before: removed); the link only accepts http(s), mailto
-  and tel; the image picker searches titles and keywords with `&` or quotes
-- RSS/Atom feed: a link with `&` is no longer encoded twice; a teaser
-  containing `]]>` no longer breaks the feed. On MySQL a second feed entry
-  failed (the id had no auto increment) and teasers longer than 255
-  characters were cut - the update fixes the table
-- User groups: the group form no longer shows the name and description
-  html-encoded twice (saving it encoded them once more each time); pages
-  restricted to a group with `&`, quotes or `<>` in its name match the group
-  again
-- Pages restricted to user groups: visitors who are not logged in could see
-  a page whose group no longer exists (deleted or renamed) and every page
-  restricted to more than one group - members of those groups got "no
-  access" instead. The group check now reads the stored list of groups
-  correctly and only lets logged-in members of an existing group through.
-  The list of groups of a page can now hold up to 1000 characters (before:
-  50, a second group name was cut off) - on MySQL the update widens the
+### Changed
+
+- Texts are now stored as typed, no longer HTML-encoded. Escaping happens on
+  output. This applies to categories, tags, labels, product filters, posts,
+  events, snippets, pages (also their versions), products, comments, the
+  media library, price groups, user groups, users, carts, orders, wishlists,
+  delivery areas, mailbox subjects and RSS feed entries
+- The update converts the existing data once. It first saves a copy of each
+  table as JSON in `data/backups/`
+- Characters like `<`, `>`, quotes and `&` are kept as typed. Before, some of
+  them were removed or encoded
+- Editor texts of pages, posts, events and products are stored as the editor
+  creates them. As before, they are not cleaned with HTMLPurifier
+- The update empties the snippet and product caches. They fill up again when
+  you save a snippet or product
+- Not converted yet: permalinks, short links, redirects, funnel URIs,
+  translation URLs and product slugs
+- Link fields accept addresses without `https://`. They only allow http(s),
+  mailto and tel links
+- Prices are checked when you save a product
+
+### For theme and plugin authors
+
+- Themes need no changes. They get all texts in the same encoded form as
+  before. This includes the reader functions (`se_get_*`, `se_search_*`),
+  the shortcodes, hooks, the navigation cache and `page-values.php` /
+  `category-values.php`
+- Plugins that read these tables directly now get raw text and must escape it
+  on output: `se_categories`, `se_tags`, `se_labels`, `se_filter`,
+  `se_posts`, `se_events`, `se_snippets`, `se_pages`, `se_pages_cache`,
+  `se_products`, `se_comments`, `se_media`, `se_prices`, `se_groups`,
+  `se_user`, `se_carts`, `se_orders`, `se_wishlists`, `se_delivery_areas`,
+  `se_mailbox`, `se_feeds`
+- Themes with their own `head.tpl` should escape the keywords:
+  `{$page_meta_keywords|htmlentities}`
+- New: field types per column. A table lists its columns in
+  `install/contents/se_*.php` as `$columns` (SQL definition and type). Every
+  `insert()` and `update()` brings the values into the format of their type.
+  New functions: `se_esc()`, `se_clean_text()`, `se_field_clean()` and
+  `se_register_field_types()` for plugin tables
+
+### Fixed
+
+- Pages restricted to user groups: visitors who were not logged in could see
+  some of them. This affected pages with more than one group and pages whose
+  group was deleted or renamed. Members got "no access" instead. Now only
+  logged-in members of an existing group get in. A page can also hold more
+  groups now (1000 characters instead of 50). On MySQL the update widens the
   column
-- Pages: saving a page in an older installation no longer copies the former
-  column `page_addon_string` into the page versions (logged as an unknown
-  column, in development mode the save failed)
-- Snippets: the cache file of a snippet holds the row as it was stored
-  (before: the form values, a link like `javascript:…` that the database
-  rejects was still in the cache)
-- Posts and events: the search (frontend, live search, ACP) finds texts with
-  `&`, `<`, `>` or quotes again
-- Link posts: the redirect to the link and to external downloads used the
-  encoded URL (`?a=1&amp;b=2`), the API returned link URLs encoded as well
-- Posts and events: the meta description taken from the teaser showed
-  entities as text (`&amp;` instead of `&`)
-- Product filters: a group or value keeps its URL slug as long as its title
-  isn't changed. New slugs of filter groups are made from the plain title
-  (`groesse` instead of `gr-ouml-szlig-e`)
-- Product filters: new slugs keep uppercase umlauts (`Öko` became `ko`, now
-  `oeko`) and accents (`cafe` instead of `caf-e` on some systems), titles with
-  emoji no longer get the slug `unknown` (`se_generate_slug()`)
-- Tags: the URLs of existing tags stay the same. A tag typed again with the
-  same name (any case) is recognized even if its URL was made from the old
-  encoded name, renaming a tag only in case keeps its URL
-- Tag pages: the page title was escaped twice (`&amp;amp;` in the browser tab)
-- Default theme: the keywords meta tag is escaped now (`head.tpl`,
-  `{$page_meta_keywords|htmlentities}`), quotes in the keywords broke the tag.
-  Custom themes with their own `head.tpl` should do the same
-- For developers: field types per column. A table lists its columns in
-  `install/contents/se_*.php` as `$columns` (SQL definition and type), the
-  database connections (`SeMedoo`, a subclass of Medoo) bring every value of
-  `insert()`/`update()` into the stored format of its type once the table is
-  converted. New functions `se_esc()` (escape for HTML output),
-  `se_clean_text()`, `se_field_clean()` and `se_register_field_types()` for
-  plugin tables. Field type `html_editor` for editor HTML that is stored
-  unchanged, `price` for prices with decimal comma; `url` accepts addresses without a scheme (`www.example.com`) and
-  rejects other schemes than http(s), mailto and tel
-- Shortcodes: `[image=…]` shows the image again (it read the template from
-  a path from before v2, kept the relative image path and read a column that
-  doesn't exist); it now renders the theme's `image.tpl` through Smarty, with
-  the `default` theme as fallback. `[file=…]` falls back to the `download.tpl`
-  of the `default` theme as well. Both output nothing for an unknown file
-  name instead of PHP warnings (#434, #443 - thanks @codedbyfj)
+- Order mail: escaped markup in an address could turn into active HTML.
+  Addresses are stored as plain text now
+- Search: pages, products, posts, events, comments, users, orders and the
+  image picker find texts with umlauts, `&`, `<`, `>` or quotes again
+- User groups: the form showed name and description encoded twice. Each save
+  encoded them again
+- Users: the ACP form, list and live search showed some values encoded twice.
+  Profile forms no longer remove tags from names and addresses
+- Comments: line breaks are kept, also after editing in the ACP. The ACP no
+  longer shows `<br />` as text. Tags in a comment are kept as text instead of
+  being removed. Long texts are cut by characters, not bytes
+- Media library: `$`, `` ` ``, `{` and `}` are no longer removed
+- Products: a variant title taken from the product title is escaped in the
+  variant list. "No delivery time" is stored as `0`
+- Snippets and products: the cache holds the saved data, not the form input
+- Pages: the API returns the canonical URL and several thumbnails correctly.
+  In older installations, saving a page no longer fails in development mode
+  (old column `page_addon_string`)
+- Link posts: the redirect and the API no longer use encoded URLs (`&amp;`)
+- Posts and events: a meta description taken from the teaser no longer shows
+  `&amp;` instead of `&`
+- Product filters: slugs stay the same as long as the title doesn't change.
+  New slugs are made from the plain title (`groesse` instead of
+  `gr-ouml-szlig-e`). They keep uppercase umlauts (`oeko`) and accents, and
+  titles with emoji no longer get the slug `unknown`
+- Tags: existing tag URLs stay the same. Changing only the case of a tag keeps
+  its URL
+- Tag pages: the page title was escaped twice in the browser tab
+- RSS feed: links with `&` are no longer encoded twice. A teaser with `]]>` no
+  longer breaks the feed. On MySQL a second feed entry failed and long teasers
+  were cut. The update fixes the table
+- Delivery areas: older names showed codes like `&#039;` in the list
+- Default theme: the keywords meta tag and wishlist names are escaped. Quotes
+  in them broke the output
+- Shortcodes: `[image=…]` shows the image again. `[image=…]` and `[file=…]`
+  use the template of the `default` theme if your theme has none. An unknown
+  file name shows nothing instead of an error (#434, #443 - thanks @codedbyfj)
 - Shortcodes: `[snippet=…]tpl[/snippet]` works again. Titles and links are no
   longer escaped twice, and the snippet text is shown as HTML (#435, #444 -
   thanks @codedbyfj)
+- Default theme: product option values and the teaser field in the page and
+  category form are escaped. A quote or `<` in them no longer breaks the page
+  or the form (#436, #445 - thanks @codedbyfj)
 
 ## 2.4.1 - 2026-12-08 (Build 26-0244)
 
