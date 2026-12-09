@@ -120,6 +120,12 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
   plugin tables. Field type `html_editor` for editor HTML that is stored
   unchanged, `price` for prices with decimal comma; `url` accepts addresses without a scheme (`www.example.com`) and
   rejects other schemes than http(s), mailto and tel
+- Shortcodes: `[image=…]` shows the image again (it read the template from
+  a path from before v2, kept the relative image path and read a column that
+  doesn't exist); it now renders the theme's `image.tpl` through Smarty, with
+  the `default` theme as fallback. `[file=…]` falls back to the `download.tpl`
+  of the `default` theme as well. Both output nothing for an unknown file
+  name instead of PHP warnings (#434, #443 - thanks @codedbyfj)
 
 ## 2.4.1 - 2026-12-08 (Build 26-0244)
 
