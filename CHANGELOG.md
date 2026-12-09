@@ -104,6 +104,9 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability.
 - Default theme: product option values and the teaser field in the page and
   category form are escaped. A quote or `<` in them no longer breaks the page
   or the form (#436, #445 - thanks @codedbyfj)
+- Permalinks: pages with `,` `@` `%` `&` or `'` in the permalink could be
+  saved but not opened. These characters are now removed when saving. Affected
+  pages work again after they are saved once (#438, #446 - thanks @codedbyfj)
 
 ## 2.4.1 - 2026-12-08 (Build 26-0244)
 

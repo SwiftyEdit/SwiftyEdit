@@ -50,11 +50,19 @@ final class SanitizerTest extends TestCase
         $this->assertSame('caf&eacute;/', se_clean_permalink('Café/'));
         $this->assertSame('caf&eacute;/', se_clean_query('Café/'));
 
-        // Characterization: currently se_clean_permalink() keeps ',' '@' '%' (tracked in #438)
-        $this->assertSame('a,b/', se_clean_permalink('a,b/'));
-        $this->assertSame('ab/', se_clean_query('a,b/'));
-        $this->assertSame('mail@home/', se_clean_permalink('mail@home/'));
-        $this->assertSame('mailhome/', se_clean_query('mail@home/'));
+        // A saved permalink must be reachable: both functions remove the same
+        // characters, only the dot differs (see above) - fixed in #438
+        $cases = [
+            'a,b/' => 'ab/',
+            'mail@home/' => 'mailhome/',
+            '100%/' => '100/',
+            'tom&jerry/' => 'tomjerry/',
+            "it's/" => 'its/',
+        ];
+        foreach ($cases as $input => $expected) {
+            $this->assertSame($expected, se_clean_permalink($input), $input);
+            $this->assertSame($expected, se_clean_query($input), $input);
+        }
     }
 
     public function testValidateTokenAcceptsMatchingSessionToken(): void
