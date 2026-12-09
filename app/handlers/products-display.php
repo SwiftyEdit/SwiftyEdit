@@ -324,6 +324,17 @@ if($product_data['product_textlib_price'] != 'no_snippet' AND $product_data['pro
 }
 
 
+$escape_option_values = static function (?string $json): array {
+    $decoded = json_decode((string) $json, true);
+    if (!is_array($decoded)) {
+        return [];
+    }
+    return array_map(
+        static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'),
+        $decoded
+    );
+};
+
 /* product options */
 $product_options = json_decode($product_data['product_options'] ?? '',true);
 if(is_array($product_options)) {
@@ -333,7 +344,7 @@ if(is_array($product_options)) {
     foreach($get_options as $option) {
         $select_options[] = [
             "title" => $option['snippet_title'],
-            "values" => json_decode($option['snippet_content'],true)
+            "values" => $escape_option_values($option['snippet_content'] ?? null)
         ];
 
     }
@@ -421,7 +432,7 @@ if(!empty($product_addons)) {
             foreach($get_addon_options as $addon_option) {
                 $addon_select_options[] = [
                     "title" => $addon_option['snippet_title'],
-                    "values" => json_decode($addon_option['snippet_content'], true)
+                    "values" => $escape_option_values($addon_option['snippet_content'] ?? null)
                 ];
             }
         }
