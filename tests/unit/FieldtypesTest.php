@@ -74,8 +74,9 @@ final class FieldtypesTest extends TestCase
         $this->assertNull($issue);
         $this->assertSame('/contact/', se_field_clean('url', '/contact/', null, $issue));
         $this->assertSame('', se_field_clean('url', "java\tscript:alert(1)", null, $issue));
-        // Note: break after 'scheme not allowed' falls through to the generic 'invalid url value' check
-        $this->assertSame('invalid url value', $issue);
+        $this->assertSame('scheme not allowed', $issue);
+        $this->assertSame('', se_field_clean('url', 'javascript:alert(1)', null, $issue));
+        $this->assertSame('scheme not allowed', $issue);
 
         $this->assertSame('12,50', se_field_clean('price', '12.50', null, $issue));
         $this->assertNull($issue);

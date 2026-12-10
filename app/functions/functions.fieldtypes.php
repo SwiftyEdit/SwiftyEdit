@@ -424,7 +424,8 @@ function se_field_clean(string $type, mixed $value, ?int $max_length = null, ?st
             throw new LogicException("Unknown field type '$type'");
     }
 
-    if($value !== (is_scalar($original) ? (string) $original : $original)) {
+    // keep a more specific reason set above (e.g. "scheme not allowed")
+    if($issue === null && $value !== (is_scalar($original) ? (string) $original : $original)) {
         $issue = "invalid $name value";
     }
 
