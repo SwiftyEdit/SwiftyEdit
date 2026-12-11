@@ -618,6 +618,8 @@
   "msg.info.gallery_upload": "Tienes que guardar la galería antes de poder subir imágenes",
   "msg.info.user_exists": "Este usuario ya existe",
   "msg.info.usermail_exists": "Esta dirección de email ya existe",
+  "msg.info.slug_in_use": "This slug is already used by another product in this language. The shop can only show one of them under this URL:",
+  "msg.info.slug_in_use_variant": "If you save this copy as a variant, it shares the slug with its main product - that is intended.",
   "msg.info.settings.use_smtp": "Para utilizar SMTP, debe crear un archivo <code>config_smtp.php</code> en la carpeta <code>/content/</code>.",
   "msg.info.delete_custom_fields": "Si elimina un campo, los datos que contiene (dentro de todas las páginas) se perderán irrevocalmente.",
   "msg.info.danger_zone": "Only upload files if you are sure that they do not contain malicious code",
